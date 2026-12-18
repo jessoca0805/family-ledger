@@ -147,7 +147,8 @@ b, strong { font-weight: 400; }
 .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.25rem; }
 
 .hero {
-  display: flex; align-items: center; gap: 1.25rem;
+  display: flex; align-items: center; gap: 1rem 1.25rem;
+  flex-wrap: wrap; /* 手機上放不下時，問候文字換到頭像下方，不會被擠成好幾行 */
   position: relative; overflow: hidden;
 }
 /* 右上角的小葉子與莓果 */
@@ -156,8 +157,9 @@ b, strong { font-weight: 400; }
   width: 64px; height: 40px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'%3E%3Cpath d='M8 30c6-18 28-22 34-8c-12 0-22 4-34 8z' fill='%238fb27a'/%3E%3Cpath d='M30 14c4-12 20-14 24-4c-8 0-16 2-24 4z' fill='%23a9c792'/%3E%3Ccircle cx='50' cy='28' r='4' fill='%23e48a6b'/%3E%3Ccircle cx='58' cy='33' r='3.5' fill='%23e48a6b'/%3E%3C/svg%3E") no-repeat center / contain;
 }
-.hero__family { display: flex; align-items: flex-end; }
-.hero__family .mascot:nth-child(2) { margin: 0 -6px; animation: bob 2.4s ease-in-out infinite; }
+.hero__family { display: flex; align-items: flex-end; gap: 0.6rem; flex: none; }
+.hero__family .mascot:nth-child(2) { animation: bob 2.4s ease-in-out infinite; }
+.hero__text { flex: 1 1 11rem; min-width: 0; }
 .hero__hello { font-size: 1.15rem; }
 .hero__age b { font-size: 1.15rem; }
 .hero--childcare { background: #f4f8ec; }
