@@ -1,0 +1,20 @@
+import { Component, input, output } from '@angular/core';
+
+@Component({
+  selector: 'app-modal',
+  host: { '(document:keydown.escape)': 'closed.emit()' },
+  template: `
+    <div class="modal-backdrop" (click)="closed.emit()"></div>
+    <section class="modal card" role="dialog" aria-modal="true" [attr.aria-label]="title()">
+      <header class="modal__head">
+        <h2>{{ title() }}</h2>
+        <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="關閉">✕</button>
+      </header>
+      <div class="modal__body"><ng-content /></div>
+    </section>
+  `,
+})
+export class Modal {
+  readonly title = input('');
+  readonly closed = output<void>();
+}

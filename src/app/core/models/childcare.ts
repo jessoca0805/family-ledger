@@ -1,0 +1,102 @@
+import { PayerId } from './family';
+
+export interface BillItem {
+  label: string;
+  amount: number;
+}
+
+export type BillStatus = 'unpaid' | 'paid';
+
+/** 托嬰中心／保母每月帳單 */
+export interface ChildcareBill {
+  id: string;
+  /** YYYY-MM：帳單所屬月份 */
+  month: string;
+  providerName: string;
+  items: BillItem[];
+  /** 政府補助直接折抵的金額（不經過家長帳戶） */
+  subsidyOffset: number;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  status: BillStatus;
+  paidDate?: string;
+  paidBy?: PayerId;
+  /** 繳費後在帳本中自動建立的支出 */
+  transactionId?: string;
+  note: string;
+}
+
+export type ChildcareBillDraft = Omit<ChildcareBill, 'id' | 'status' | 'paidDate' | 'paidBy' | 'transactionId'>;
+
+export type SubsidyKind =
+  | 'parenting-allowance'
+  | 'childcare-subsidy'
+  | 'birth-grant'
+  | 'parental-leave'
+  | 'local-bonus'
+  | 'other';
+
+export type SubsidyStatus = 'planned' | 'applied' | 'approved' | 'received';
+
+/** 需要家長申請、之後入帳的補助或津貼 */
+export interface Subsidy {
+  id: string;
+  kind: SubsidyKind;
+  title: string;
+  /** YYYY-MM：補助所屬月份 */
+  period: string;
+  amount: number;
+  status: SubsidyStatus;
+  appliedDate?: string;
+  receivedDate?: string;
+  receivedBy?: PayerId;
+  transactionId?: string;
+  note: string;
+}
+
+export type SubsidyDraft = Omit<Subsidy, 'id' | 'receivedDate' | 'receivedBy' | 'transactionId'>;
+
+export const billTotal = (bill: Pick<ChildcareBill, 'items'>): number =>
+  bill.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
+export const billNet = (bill: Pick<ChildcareBill, 'items' | 'subsidyOffset'>): number =>
+  Math.max(0, billTotal(bill) - (Number(bill.subsidyOffset) || 0));
+
+export const SUBSIDY_STATUS_STEPS: { id: SubsidyStatus; label: string }[] = [
+  { id: 'planned', label: '待申請' },
+  { id: 'applied', label: '申請中' },
+  { id: 'approved', label: '已核准' },
+  { id: 'received', label: '已入帳' },
+];
+
+export const SUBSIDY_KINDS: { id: SubsidyKind; label: string; icon: string; hint: string }[] = [
+  {
+    id: 'parenting-allowance',
+    label: '育兒津貼',
+    icon: '👶',
+    hint: '未滿 2 歲、自行照顧者按月申領；與托育補助通常為二擇一。',
+  },
+  {
+    id: 'childcare-subsidy',
+    label: '托育補助',
+    icon: '🏫',
+    hint: '送托公共／準公共托育的補助；若由托嬰中心直接折抵，請記在帳單的「補助折抵」。',
+  },
+  {
+    id: 'birth-grant',
+    label: '生育補助',
+    icon: '🎁',
+    hint: '勞保／國保生育給付、各縣市生育津貼等一次性補助。',
+  },
+  {
+    id: 'parental-leave',
+    label: '育嬰留停津貼',
+    icon: '🏠',
+    hint: '就業保險育嬰留職停薪津貼，按月入帳。',
+  },
+  { id: 'local-bonus', label: '地方加碼', icon: '🌸', hint: '縣市政府額外加發的育兒或托育補助。' },
+  { id: 'other', label: '其他補助', icon: '✨', hint: '其他來源的補助或津貼。' },
+];
+
+export const subsidyKindMeta = (kind: SubsidyKind) =>
+  SUBSIDY_KINDS.find((k) => k.id === kind) ?? SUBSIDY_KINDS[SUBSIDY_KINDS.length - 1];

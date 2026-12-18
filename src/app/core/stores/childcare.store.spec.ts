@@ -1,0 +1,74 @@
+import { TestBed } from '@angular/core/testing';
+import { ChildcareStore } from './childcare.store';
+import { LedgerStore } from './ledger.store';
+import { DAYCARE_CATEGORY_ID, SUBSIDY_CATEGORY_ID } from '../data/categories';
+
+describe('ChildcareStore', () => {
+  let store: ChildcareStore;
+  let ledger: LedgerStore;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({});
+    store = TestBed.inject(ChildcareStore);
+    ledger = TestBed.inject(LedgerStore);
+  });
+
+  const addBill = () => {
+    store.saveBill({
+      month: '2026-03',
+      providerName: '小星星',
+      items: [
+        { label: '月費', amount: 18000 },
+        { label: '餐點費', amount: 1500 },
+      ],
+      subsidyOffset: 13000,
+      dueDate: '2026-03-05',
+      note: '',
+    });
+    return store.bills()[0];
+  };
+
+  it('paying a bill records the net amount as a daycare expense', () => {
+    const bill = addBill();
+    store.payBill(bill.id, '2026-03-04', 'dad');
+
+    const tx = ledger.transactions();
+    expect(tx.length).toBe(1);
+    expect(tx[0].amount).toBe(6500);
+    expect(tx[0].categoryId).toBe(DAYCARE_CATEGORY_ID);
+    expect(tx[0].source).toEqual({ kind: 'childcare-bill', refId: bill.id });
+    expect(store.bills()[0].status).toBe('paid');
+  });
+
+  it('editing a paid bill keeps the ledger amount in sync; unpaying removes it', () => {
+    const bill = addBill();
+    store.payBill(bill.id, '2026-03-04', 'mom');
+    store.saveBill({ ...store.bills()[0], subsidyOffset: 10000 }, bill.id);
+    expect(ledger.transactions()[0].amount).toBe(9500);
+
+    store.unpayBill(bill.id);
+    expect(ledger.transactions().length).toBe(0);
+    expect(store.bills()[0].status).toBe('unpaid');
+  });
+
+  it('receiving a subsidy creates income; repeat creates consecutive months', () => {
+    store.saveSubsidy(
+      { kind: 'parenting-allowance', title: '育兒津貼', period: '2026-11', amount: 5000, status: 'approved', note: '' },
+      undefined,
+      3,
+    );
+    const periods = store.subsidies().map((s) => s.period).sort();
+    expect(periods).toEqual(['2026-11', '2026-12', '2027-01']);
+
+    const first = store.subsidies().find((s) => s.period === '2026-11')!;
+    store.receiveSubsidy(first.id, '2026-11-25', 'mom');
+    const income = ledger.transactions()[0];
+    expect(income.type).toBe('income');
+    expect(income.categoryId).toBe(SUBSIDY_CATEGORY_ID);
+
+    const stats = store.yearStats(2026);
+    expect(stats.subsidyReceived).toBe(5000);
+    expect(stats.subsidyPending).toBe(5000);
+  });
+});
