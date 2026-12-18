@@ -1,3 +1,4 @@
+import { InjectionToken } from '@angular/core';
 import type { FirebaseOptions } from 'firebase/app';
 
 /**
@@ -8,7 +9,20 @@ import type { FirebaseOptions } from 'firebase/app';
  *
  * 保持 null 時，App 只用這台裝置的瀏覽器儲存，不會載入 Firebase。
  */
-export const FIREBASE_CONFIG: FirebaseOptions | null = null;
+export const FIREBASE_CONFIG: FirebaseOptions | null = {
+  apiKey: 'AIzaSyDsTgbiJXjEvhtM9oPkyPzMXrINa7ci-7M',
+  authDomain: 'family-ledger-c7827.firebaseapp.com',
+  projectId: 'family-ledger-c7827',
+  storageBucket: 'family-ledger-c7827.firebasestorage.app',
+  messagingSenderId: '98626593893',
+  appId: '1:98626593893:web:5b3bb039e998ab5535d28c',
+};
+
+/** 讓測試可以換成 null（只用本機）而不用改這個檔案 */
+export const FIREBASE_OPTIONS = new InjectionToken<FirebaseOptions | null>('FIREBASE_OPTIONS', {
+  providedIn: 'root',
+  factory: () => FIREBASE_CONFIG,
+});
 
 /** 全家共用的那本帳在 Firestore 裡的 ID */
 export const HOUSEHOLD_ID = 'family';

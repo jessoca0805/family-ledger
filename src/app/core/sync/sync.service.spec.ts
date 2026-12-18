@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SyncService } from './sync.service';
+import { FIREBASE_OPTIONS } from './firebase.config';
 import { LedgerStore } from '../stores/ledger.store';
 import { SettingsStore } from '../stores/settings.store';
 import { buildSampleData } from '../data/sample-data';
@@ -7,7 +8,7 @@ import { buildSampleData } from '../data/sample-data';
 describe('SyncService (未設定 Firebase)', () => {
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [{ provide: FIREBASE_OPTIONS, useValue: null }] });
   });
 
   it('stays local-only and keeps data in this browser', () => {

@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { StorageService } from '../services/storage.service';
 import { diffList } from './diff';
-import { FIREBASE_CONFIG, HOUSEHOLD_ID } from './firebase.config';
+import { FIREBASE_OPTIONS, HOUSEHOLD_ID } from './firebase.config';
 
 type AuthModule = typeof import('firebase/auth');
 type FirestoreModule = typeof import('firebase/firestore');
@@ -43,7 +43,8 @@ const BATCH_LIMIT = 450; // Firestore 一次批次最多 500 筆
 export class SyncService {
   private readonly storage = inject(StorageService);
 
-  readonly configured = FIREBASE_CONFIG !== null;
+  private readonly options = inject(FIREBASE_OPTIONS);
+  readonly configured = this.options !== null;
   readonly status = signal<SyncStatus>(this.configured ? 'connecting' : 'local');
   readonly user = signal<SyncUser | null>(null);
   readonly error = signal('');
@@ -65,14 +66,15 @@ export class SyncService {
 
   /** App 啟動時呼叫；沒設定 Firebase 就什麼都不做，也不會下載 Firebase 程式 */
   async init(): Promise<void> {
-    if (!FIREBASE_CONFIG) return;
+    const options = this.options;
+    if (!options) return;
     try {
       const [{ initializeApp }, authMod, fs] = await Promise.all([
         import('firebase/app'),
         import('firebase/auth'),
         import('firebase/firestore'),
       ]);
-      const app = initializeApp(FIREBASE_CONFIG);
+      const app = initializeApp(options);
       const auth = authMod.getAuth(app);
       const db = fs.initializeFirestore(app, {
         // 離線時照常記帳：資料先存在手機，連上網後自動補傳
@@ -80,7 +82,7 @@ export class SyncService {
         ignoreUndefinedProperties: true,
       });
       this.fb = { auth, authMod, db, fs };
-      if (usesEmulators()) this.connectEmulators();
+      if (usesEmulators(options.projectId)) this.connectEmulators();
       authMod.onAuthStateChanged(auth, (u) => (u ? this.start(u) : this.stop('signed-out')));
       authMod.getRedirectResult(auth).catch((e) => this.fail(e));
     } catch (e) {
@@ -238,9 +240,9 @@ export class SyncService {
   }
 }
 
-function usesEmulators(): boolean {
+function usesEmulators(projectId: string | undefined): boolean {
   return (
-    !!FIREBASE_CONFIG?.projectId?.startsWith('demo-') &&
+    !!projectId?.startsWith('demo-') &&
     ['localhost', '127.0.0.1'].includes(location.hostname)
   );
 }
