@@ -10,6 +10,17 @@ npm run build
 
 第一次使用可到「設定 → 載入範例資料」看看完整畫面。
 
+## 部署（GitHub Pages）
+
+push 到 `main` 後，[.github/workflows/deploy.yml](.github/workflows/deploy.yml) 會自動跑測試、建置並部署。網址：
+
+**https://jessoca0805.github.io/family-ledger/**
+
+第一次需要在 GitHub 做一次設定：repo → **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。
+
+> 帳本資料存在各裝置的瀏覽器裡，不會上傳到 GitHub。爸媽在不同手機上的資料彼此獨立，可用「設定 → 匯出／匯入」交換。
+> 手機用瀏覽器開啟後選「加入主畫面」，就能像 App 一樣使用。
+
 ## 功能
 
 | 頁面 | 內容 |

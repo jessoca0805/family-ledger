@@ -1,0 +1,54 @@
+# 每次 push 到 main 時，自動建置並部署到 GitHub Pages
+# 網址：https://<帳號>.github.io/<repo 名稱>/
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test -- --watch=false
+
+      # base-href 依 repo 名稱自動設定，例如 /family-ledger/
+      - name: Build
+        run: npx ng build --base-href "/${{ github.event.repository.name }}/"
+
+      # SPA：直接開啟子頁面或重新整理時，GitHub Pages 會回 404.html，讓它也載入 App
+      - name: SPA fallback
+        run: cp dist/my-app/browser/index.html dist/my-app/browser/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/my-app/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
