@@ -64,8 +64,8 @@ const shortAmount = (n: number): string => {
       @if (selectedDay(); as d) {
         <div class="calendar__detail">
           <header class="calendar__detail-head">
-            <b>{{ d.date.slice(5).replace('-', '/') }}（{{ weekday(d.date) }}）</b>
-            @if (d.expense) { <span class="muted">支出 {{ d.expense | twd }}</span> }
+            <span class="day-date">{{ d.date.slice(5).replace('-', '/') }}<small>（{{ weekday(d.date) }}）</small></span>
+            @if (d.expense) { <span class="day-total">支出 <span class="amt-expense">{{ d.expense | twd }}</span></span> }
             @if (d.income) { <span class="muted">收入 {{ d.income | twd }}</span> }
             <button type="button" class="btn btn--small" (click)="addOn(d.date)">＋ 記這天</button>
           </header>

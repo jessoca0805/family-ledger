@@ -30,6 +30,7 @@
   --series-income: #3f86cf;
   --series-expense: #e0703c;
   --text-income: #2f6fae;
+  --text-expense: #c0573a;  /* 莓果紅：列表上的支出金額 */
   --danger: #c4493f;
 
   --radius: 18px;
@@ -195,7 +196,7 @@ b, strong { font-weight: 400; }
 .calendar__legend { display: flex; gap: 1rem; font-size: 0.8rem; margin: 0.6rem 0 0; }
 .calendar__legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
 .calendar__detail { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 2px dashed var(--line); }
-.calendar__detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-bottom: 0.4rem; }
+.calendar__detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.8rem; margin-bottom: 0.4rem; }
 .calendar__detail-head .btn { margin-left: auto; }
 .calendar__due { margin: 0.3rem 0; }
 
@@ -391,13 +392,18 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .tx-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tx-row__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-row__meta { font-size: 0.78rem; color: var(--ink-soft); }
-.tx-row__amount { white-space: nowrap; }
+.tx-row__amount { white-space: nowrap; color: var(--text-expense); font-variant-numeric: tabular-nums; }
+.tx-row__amount.income { color: var(--text-income); }
+.amt-expense { color: var(--text-expense); font-size: 1.15rem; -webkit-text-stroke: 0.45px currentColor; }
 
 .filters { display: flex; flex-direction: column; gap: 0.6rem; }
 .filters__row { display: grid; grid-template-columns: 10rem 1fr; gap: 0.6rem; }
 
 .day-group { padding: 0.7rem 0.9rem; }
-.day-group__head { display: flex; justify-content: space-between; font-size: 0.92rem; padding: 0 0.4rem 0.3rem; }
+.day-group__head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0.4rem 0.3rem; }
+/* 日期與當天支出：同字級、同粗細，左右平衡 */
+.day-date { font-size: 1.15rem; -webkit-text-stroke: 0.45px currentColor; font-variant-numeric: tabular-nums; }
+.day-date small, .day-total { font-size: 0.85rem; color: var(--ink-soft); -webkit-text-stroke: 0; }
 
 /* ── Childcare ───────────────────────────── */
 .todo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
@@ -519,4 +525,18 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ── CSV 匯入 ── */
+.page-head__actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.import-summary { background: var(--bg); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.import-summary b { font-size: 1.2rem; }
+.import-preview { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow-y: auto; border-top: 1px dashed var(--line); }
+.import-preview li { display: grid; grid-template-columns: 3rem 1fr auto auto; gap: 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px dashed var(--line); font-size: 0.9rem; }
+.import-preview__src { font-size: 0.75rem; }
+.import-preview b { font-weight: 400; color: var(--text-expense); }
+.import-preview b.income { color: var(--text-income); }
+@media (max-width: 760px) {
+  .import-preview li { grid-template-columns: 2.8rem 1fr auto; }
+  .import-preview__src { display: none; }
 }

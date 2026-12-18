@@ -10,17 +10,23 @@ import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { Mascot } from '../../shared/components/mascot';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { TxRow } from './tx-row';
+import { CsvImport } from './csv-import';
 
 type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
 
 @Component({
   selector: 'app-transactions-page',
-  imports: [FormsModule, PeriodSwitcher, Mascot, TwdPipe, TxRow],
+  imports: [FormsModule, PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport],
   template: `
     <header class="page-head">
       <h1>記帳本</h1>
-      <app-period-switcher [(value)]="month" />
+      <div class="page-head__actions">
+        <button type="button" class="btn btn--ghost btn--small" (click)="importing.set(true)">📥 匯入 CSV</button>
+        <app-period-switcher [(value)]="month" />
+      </div>
     </header>
+
+    @if (importing()) { <app-csv-import (closed)="importing.set(false)" /> }
 
     <section class="card summary-strip">
       <div><small>收入</small><b class="income">{{ summary().income | twd }}</b></div>
@@ -46,8 +52,8 @@ type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
     @for (day of days(); track day.date) {
       <section class="card day-group">
         <header class="day-group__head">
-          <span>{{ day.date.slice(5).replace('-', '/') }}（{{ weekday(day.date) }}）</span>
-          <span class="muted">支出 {{ day.expense | twd }}</span>
+          <span class="day-date">{{ day.date.slice(5).replace('-', '/') }}<small>（{{ weekday(day.date) }}）</small></span>
+          <span class="day-total">支出 <span class="amt-expense">{{ day.expense | twd }}</span></span>
         </header>
         @for (tx of day.items; track tx.id) { <app-tx-row [tx]="tx" /> }
       </section>
@@ -69,6 +75,7 @@ export class TransactionsPage {
   protected readonly typeFilter = signal<TypeFilter>('all');
   protected readonly payerFilter = signal('');
   protected readonly keyword = signal('');
+  protected readonly importing = signal(false);
 
   protected readonly typeFilters: { id: TypeFilter; label: string }[] = [
     { id: 'all', label: '全部' },

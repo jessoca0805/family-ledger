@@ -29,6 +29,19 @@ export class LedgerStore {
     return tx;
   }
 
+  /** 一次加入多筆（CSV 匯入），只觸發一次儲存與同步 */
+  addMany(drafts: TransactionDraft[]): number {
+    const now = new Date().toISOString();
+    const txs = drafts.map<Transaction>((d) => ({
+      ...d,
+      amount: Math.round(Math.abs(d.amount)),
+      id: uid(),
+      createdAt: now,
+    }));
+    if (txs.length) this.state.update((list) => [...list, ...txs]);
+    return txs.length;
+  }
+
   update(id: string, patch: Partial<TransactionDraft>): void {
     this.state.update((list) =>
       list.map((tx) =>
