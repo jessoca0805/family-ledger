@@ -22,7 +22,7 @@ interface Bar {
   selector: 'app-reports-page',
   imports: [PeriodSwitcher, HBarList, Mascot, TwdPipe],
   template: `
-    <header class="page-head reports-head">
+    <header class="page-head toggle-head">
       <h1>報表</h1>
       <div class="page-head__actions">
         @if (view() === 'month') {
@@ -30,7 +30,7 @@ interface Bar {
         } @else {
           <app-period-switcher mode="year" [(value)]="year" />
         }
-        <div class="segmented report-view" role="group" aria-label="報表範圍">
+        <div class="segmented view-toggle" role="group" aria-label="報表範圍">
           <button type="button" [class.on]="view() === 'year'" [attr.aria-pressed]="view() === 'year'" (click)="view.set('year')">年</button>
           <button type="button" [class.on]="view() === 'month'" [attr.aria-pressed]="view() === 'month'" (click)="view.set('month')">月</button>
         </div>

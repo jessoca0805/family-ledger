@@ -10,7 +10,7 @@ import {
   SUBSIDY_STATUS_STEPS,
 } from '../../core/models/childcare';
 import { DAYCARE_TYPE_LABEL, PayerId } from '../../core/models/family';
-import { babyAgeText, currentMonth, todayStr } from '../../core/utils/date';
+import { babyAgeText, currentMonth, monthLabel, todayStr } from '../../core/utils/date';
 import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { Mascot } from '../../shared/components/mascot';
 import { Modal } from '../../shared/components/modal';
@@ -42,9 +42,19 @@ interface SettleDialog {
       </div>
     </section>
 
-    <header class="page-head">
+    <header class="page-head toggle-head">
       <h1>托育費用與補助</h1>
-      <app-period-switcher mode="year" [(value)]="year" />
+      <div class="page-head__actions">
+        @if (view() === 'month') {
+          <app-period-switcher mode="month" [(value)]="month" />
+        } @else {
+          <app-period-switcher mode="year" [(value)]="year" />
+        }
+        <div class="segmented view-toggle" role="group" aria-label="檢視範圍">
+          <button type="button" [class.on]="view() === 'year'" [attr.aria-pressed]="view() === 'year'" (click)="view.set('year')">年</button>
+          <button type="button" [class.on]="view() === 'month'" [attr.aria-pressed]="view() === 'month'" (click)="view.set('month')">月</button>
+        </div>
+      </div>
     </header>
 
     <section class="stat-grid">
@@ -119,7 +129,7 @@ interface SettleDialog {
       } @empty {
         <div class="empty card">
           <app-mascot kind="baby" [size]="80" label="寶寶" />
-          <p>{{ year() }} 年還沒有托嬰帳單<br /><small class="muted">先到「設定」填好托嬰中心與每月費用，之後一鍵建立 ✨</small></p>
+          <p>{{ periodLabel() }}還沒有托嬰帳單<br /><small class="muted">先到「設定」填好托嬰中心與每月費用，之後一鍵建立 ✨</small></p>
         </div>
       }
     } @else {
@@ -164,7 +174,7 @@ interface SettleDialog {
       } @empty {
         <div class="empty card">
           <app-mascot kind="mom" [size]="80" label="媽媽" />
-          <p>{{ year() }} 年還沒有追蹤中的補助<br /><small class="muted">育兒津貼、生育補助、育嬰留停津貼都可以記在這裡</small></p>
+          <p>{{ periodLabel() }}還沒有追蹤中的補助<br /><small class="muted">育兒津貼、生育補助、育嬰留停津貼都可以記在這裡</small></p>
         </div>
       }
     }
@@ -215,7 +225,14 @@ export class ChildcarePage {
   protected readonly tab = linkedSignal<Tab>(() =>
     this.tabParam() === 'subsidies' ? 'subsidies' : 'bills',
   );
+  protected readonly view = signal<'month' | 'year'>('year');
+  protected readonly month = signal(currentMonth());
   protected readonly year = signal(currentMonth().slice(0, 4));
+  /** 目前期間的前綴：年 "YYYY-"、月 "YYYY-MM" */
+  private readonly prefix = computed(() => (this.view() === 'month' ? this.month() : `${this.year()}-`));
+  protected readonly periodLabel = computed(() =>
+    this.view() === 'month' ? monthLabel(this.month()) : `${this.year()} 年`,
+  );
 
   protected readonly billEditor = signal<{ bill?: ChildcareBill } | null>(null);
   protected readonly subsidyEditor = signal<{ subsidy?: Subsidy } | null>(null);
@@ -225,12 +242,12 @@ export class ChildcarePage {
 
   protected readonly typeLabel = computed(() => DAYCARE_TYPE_LABEL[this.s().daycare.type]);
   protected readonly age = computed(() => babyAgeText(this.s().babyBirthday));
-  protected readonly stats = computed(() => this.store.yearStats(Number(this.year())));
+  protected readonly stats = computed(() => this.store.periodStats(this.prefix()));
   protected readonly yearBills = computed(() =>
-    this.store.bills().filter((b) => b.month.startsWith(`${this.year()}-`)),
+    this.store.bills().filter((b) => b.month.startsWith(this.prefix())),
   );
   protected readonly yearSubsidies = computed(() =>
-    this.store.subsidies().filter((s) => s.period.startsWith(`${this.year()}-`)),
+    this.store.subsidies().filter((s) => s.period.startsWith(this.prefix())),
   );
 
   protected net = billNet;
@@ -254,6 +271,7 @@ export class ChildcarePage {
       return;
     }
     this.year.set(month.slice(0, 4));
+    this.month.set(month);
     this.ui.notify('已依預設建立本月帳單 ✨');
   }
 

@@ -65,7 +65,7 @@ type KindEdit = 'none' | 'add' | 'rename';
           </label>
           <label class="field">
             <span>金額</span>
-            <input type="number" min="0" inputmode="numeric" [value]="amount() ?? ''" (input)="amount.set(+val($event))" />
+            <input type="text" inputmode="numeric" autocomplete="off" [value]="amountText()" (input)="onAmount($event)" placeholder="例如：13,000" />
           </label>
         </div>
 
@@ -111,6 +111,26 @@ export class SubsidyForm implements OnInit {
     this.startDate.set(s.startDate ?? `${s.period}-01`);
     this.amount.set(s.amount);
     this.note.set(s.note);
+  }
+
+  /** 金額顯示千分位逗號，例如 13,000 */
+  protected amountText(): string {
+    const n = this.amount();
+    return n ? n.toLocaleString('en-US') : '';
+  }
+
+  /** 只保留數字並即時加上千分位；游標維持在同一個數字後面 */
+  protected onAmount(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    const caret = el.selectionStart ?? el.value.length;
+    const digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
+    const digits = el.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
+    this.amount.set(digits ? Number(digits) : null);
+    const text = digits ? Number(digits).toLocaleString('en-US') : '';
+    el.value = text;
+    let pos = 0;
+    for (let seen = 0; pos < text.length && seen < digitsBefore; pos++) if (/\d/.test(text[pos])) seen++;
+    el.setSelectionRange(pos, pos);
   }
 
   protected val(e: Event): string {

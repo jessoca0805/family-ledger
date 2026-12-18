@@ -558,15 +558,15 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .kind-name input[readonly] { background: var(--bg); color: var(--ink-soft); cursor: default; }
 
 /* 報表：月／年切換 */
-.report-view { width: 6rem; padding: 3px; border-radius: 12px; }
-.report-view button { height: calc(2.1rem - 6px); padding: 0 0.4rem; font: inherit; font-size: 0.95rem; line-height: 1; border-radius: 9px; }
+.view-toggle { width: 6rem; padding: 3px; border-radius: 12px; }
+.view-toggle button { height: calc(2.1rem - 6px); padding: 0 0.4rem; font: inherit; font-size: 0.95rem; line-height: 1; border-radius: 9px; }
 .settle__month { margin: 0; font-size: 1.05rem; }
 .colchart--dense .colchart__bars { gap: 1px; }
 .colchart--dense .bar { width: 40%; border-radius: 2px 2px 0 0; }
 /* 手機：年／月切換放到「報表」標題同一行，期間切換自成一行 */
 @media (max-width: 759px) {
-  .reports-head .page-head__actions { display: contents; }
-  .reports-head h1 { flex: 1; }
-  .reports-head .report-view { order: 1; }
-  .reports-head app-period-switcher { order: 2; flex-basis: 100%; }
+  .toggle-head .page-head__actions { display: contents; }
+  .toggle-head h1 { flex: 1; }
+  .toggle-head .view-toggle { order: 1; }
+  .toggle-head app-period-switcher { order: 2; flex-basis: 100%; }
 }

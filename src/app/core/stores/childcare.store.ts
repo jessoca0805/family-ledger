@@ -57,7 +57,11 @@ export class ChildcareStore {
   );
 
   yearStats(year: number): ChildcareYearStats {
-    const prefix = `${year}-`;
+    return this.periodStats(`${year}-`);
+  }
+
+  /** 依期間前綴統計：年用 "YYYY-"，月用 "YYYY-MM" */
+  periodStats(prefix: string): ChildcareYearStats {
     const bills = this.bills().filter((b) => b.month.startsWith(prefix));
     const subs = this.subsidies().filter((s) => s.period.startsWith(prefix));
     const gross = bills.reduce((s, b) => s + billTotal(b), 0);
