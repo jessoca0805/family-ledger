@@ -39,6 +39,26 @@ export interface SubsidyKindDef {
   hint: string;
 }
 
+/** 補助入帳的銀行帳戶：哪家銀行、誰的戶頭 */
+export type AccountOwner = 'dad' | 'mom' | 'baby';
+
+export interface BankAccount {
+  id: string;
+  /** 銀行名稱，例如：郵局、中國信託 */
+  bank: string;
+  owner: AccountOwner;
+}
+
+export const BANK_SUGGESTIONS = [
+  '郵局', '中國信託', '國泰世華', '台灣銀行', '土地銀行', '合作金庫',
+  '第一銀行', '華南銀行', '彰化銀行', '玉山銀行', '台新銀行', '富邦銀行',
+];
+
+/** 補助類型可選的圖示 */
+export const SUBSIDY_ICONS = [
+  '🍼', '👶', '🧸', '🏫', '🏠', '🤰', '💰', '💵', '🎁', '💝', '🩺', '📚', '🏛️', '🌱', '⭐', '✨',
+];
+
 export type SubsidyStatus = 'planned' | 'applied' | 'approved' | 'received';
 
 /** 需要家長申請、之後入帳的補助或津貼 */
@@ -51,6 +71,8 @@ export interface Subsidy {
   /** YYYY-MM-DD：起始日期（舊資料可能沒有） */
   startDate?: string;
   amount: number;
+  /** 入帳帳戶（BankAccount.id） */
+  accountId?: string;
   status: SubsidyStatus;
   appliedDate?: string;
   receivedDate?: string;

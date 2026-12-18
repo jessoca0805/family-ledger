@@ -7,10 +7,9 @@ import {
   billTotal,
   ChildcareBill,
   Subsidy,
-  SUBSIDY_STATUS_STEPS,
 } from '../../core/models/childcare';
 import { DAYCARE_TYPE_LABEL, PayerId } from '../../core/models/family';
-import { babyAgeText, currentMonth, monthLabel, todayStr } from '../../core/utils/date';
+import { babyAgeText, currentMonth, monthLabel, todayStr, weekdayLabel } from '../../core/utils/date';
 import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { Mascot } from '../../shared/components/mascot';
 import { Modal } from '../../shared/components/modal';
@@ -69,8 +68,8 @@ interface SettleDialog {
         } @else { <span class="stat__note">都繳清了 👏</span> }
       </article>
       <article class="stat card tone-mint">
-        <small>補助已入帳</small><b>{{ stats().subsidyReceived | twd }}</b>
-        <span class="stat__note">待入帳 {{ stats().subsidyPending | twd }}</span>
+        <small>補助入帳</small><b>{{ stats().subsidyReceived | twd }}</b>
+        <span class="stat__note">共 {{ stats().subsidyCount }} 筆</span>
       </article>
       <article class="stat card tone-pink">
         <small>扣除補助後負擔</small><b>{{ stats().netBurden | twd }}</b>
@@ -137,44 +136,27 @@ interface SettleDialog {
         <button type="button" class="btn btn--primary" (click)="subsidyEditor.set({})">＋ 新增補助／津貼</button>
       </div>
 
-      @for (sub of yearSubsidies(); track sub.id) {
-        <article class="card subsidy">
-          <header class="bill__head">
-            <div class="subsidy__title">
-              <span class="tx-row__icon tone-mint">{{ kindIcon(sub) }}</span>
-              <div>
-                <h3>{{ sub.title }}</h3>
-                <span class="muted">{{ sub.startDate ? sub.startDate.replaceAll('-', '/') + ' 起' : monthNo(sub.period) + ' 月份' }}</span>
-              </div>
-            </div>
-            <b class="subsidy__amount">{{ sub.amount | twd }}</b>
+      @for (day of subsidyDays(); track day.date) {
+        <section class="card day-group">
+          <header class="day-group__head">
+            <span class="day-date">{{ day.date.slice(5).replace('-', '/') }}<small>（{{ weekday(day.date) }}）</small></span>
+            <span class="day-total">入帳 <span class="amt-income">{{ day.total | twd }}</span></span>
           </header>
-          <ol class="steps" aria-label="申請進度">
-            @for (step of steps; track step.id; let i = $index) {
-              <li [class.done]="i <= stepIndex(sub)" [class.current]="i === stepIndex(sub)">{{ step.label }}</li>
-            }
-          </ol>
-          @if (sub.note) { <p class="muted">📝 {{ sub.note }}</p> }
-          <footer class="bill__actions">
-            @switch (sub.status) {
-              @case ('planned') { <button type="button" class="btn btn--ghost btn--small" (click)="advance(sub, 'applied')">已送件</button> }
-              @case ('applied') { <button type="button" class="btn btn--ghost btn--small" (click)="advance(sub, 'approved')">已核准</button> }
-            }
-            @if (sub.status !== 'received') {
-              <button type="button" class="btn btn--primary btn--small" (click)="openSettle('subsidy', sub)">入帳</button>
-            } @else {
-              <span class="muted">{{ sub.receivedDate }} 由{{ settings.payerLabel(sub.receivedBy) }}收到</span>
-              <button type="button" class="btn btn--ghost btn--small" (click)="advance(sub, 'approved')">取消入帳</button>
-            }
-            <span class="spacer"></span>
-            <button type="button" class="btn btn--ghost btn--small" (click)="subsidyEditor.set({ subsidy: sub })">編輯</button>
-            <button type="button" class="btn btn--ghost btn--small danger" (click)="deleteSubsidy(sub)">刪除</button>
-          </footer>
-        </article>
+          @for (sub of day.items; track sub.id) {
+            <button type="button" class="tx-row" (click)="subsidyEditor.set({ subsidy: sub })">
+              <span class="tx-row__icon tone-mint">{{ kindIcon(sub) }}</span>
+              <span class="tx-row__main">
+                <span class="tx-row__title">{{ sub.title }}</span>
+                <span class="tx-row__meta">{{ subsidyMeta(sub) }}</span>
+              </span>
+              <span class="tx-row__amount income">{{ sub.amount | twd: true }}</span>
+            </button>
+          }
+        </section>
       } @empty {
         <div class="empty card">
           <app-mascot kind="mom" [size]="80" label="媽媽" />
-          <p>{{ periodLabel() }}還沒有追蹤中的補助<br /><small class="muted">育兒津貼、生育補助、育嬰留停津貼都可以記在這裡</small></p>
+          <p>{{ periodLabel() }}還沒有補助紀錄<br /><small class="muted">育兒津貼、生育補助、育嬰留停津貼都可以記在這裡</small></p>
         </div>
       }
     }
@@ -216,12 +198,11 @@ export class ChildcarePage {
   /** 由 query param ?tab=subsidies 帶入（withComponentInputBinding） */
   readonly tabParam = input<string>(undefined, { alias: 'tab' });
 
-  private readonly store = inject(ChildcareStore);
+  protected readonly store = inject(ChildcareStore);
   protected readonly settings = inject(SettingsStore);
   private readonly ui = inject(UiService);
 
   protected readonly s = this.settings.settings;
-  protected readonly steps = SUBSIDY_STATUS_STEPS;
   protected readonly tab = linkedSignal<Tab>(() =>
     this.tabParam() === 'subsidies' ? 'subsidies' : 'bills',
   );
@@ -256,12 +237,28 @@ export class ChildcarePage {
     return Number(month.slice(5));
   }
 
-  protected kindIcon(sub: Subsidy): string {
-    return this.store.kindMeta(sub.kind).icon;
+  /** 補助依入帳日期分組，和記帳頁一樣一天一張卡 */
+  protected readonly subsidyDays = computed(() => {
+    const map = new Map<string, Subsidy[]>();
+    for (const sub of this.yearSubsidies()) {
+      const date = sub.startDate ?? `${sub.period}-01`;
+      map.set(date, [...(map.get(date) ?? []), sub]);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([date, items]) => ({ date, items, total: items.reduce((sum, s) => sum + s.amount, 0) }));
+  });
+
+  protected weekday = weekdayLabel;
+
+  /** 例如「郵局・寶寶的戶頭・備註」；名稱已在標題，不重複 */
+  protected subsidyMeta(sub: Subsidy): string {
+    const acct = this.store.accountLabel(sub.accountId);
+    return [acct && `${acct}的戶頭`, sub.note].filter(Boolean).join('・') || '補助津貼';
   }
 
-  protected stepIndex(sub: Subsidy): number {
-    return SUBSIDY_STATUS_STEPS.findIndex((s) => s.id === sub.status);
+  protected kindIcon(sub: Subsidy): string {
+    return this.store.kindMeta(sub.kind).icon;
   }
 
   protected quickBill(): void {
@@ -277,7 +274,8 @@ export class ChildcarePage {
 
   protected openSettle(mode: 'bill' | 'subsidy', item: ChildcareBill | Subsidy): void {
     this.settleDate.set(todayStr());
-    this.settlePayer.set(mode === 'bill' ? 'shared' : 'mom');
+    const owner = mode === 'subsidy' ? this.store.account((item as Subsidy).accountId)?.owner : undefined;
+    this.settlePayer.set(mode === 'bill' ? 'shared' : owner === 'dad' ? 'dad' : 'mom');
     if (mode === 'bill') {
       const b = item as ChildcareBill;
       this.settle.set({ mode, id: b.id, title: `${this.monthNo(b.month)} 月托嬰費`, amount: billNet(b) });
@@ -310,10 +308,6 @@ export class ChildcarePage {
   protected advance(sub: Subsidy, status: 'applied' | 'approved'): void {
     if (sub.status === 'received' && !confirm('取消入帳，並刪除帳本中對應的收入？')) return;
     this.store.setSubsidyStatus(sub.id, status);
-  }
-
-  protected deleteSubsidy(sub: Subsidy): void {
-    if (confirm(`確定刪除「${sub.title}」？`)) this.store.removeSubsidy(sub.id);
   }
 
   protected total = billTotal;

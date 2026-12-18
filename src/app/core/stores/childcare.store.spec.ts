@@ -68,8 +68,9 @@ describe('ChildcareStore', () => {
     expect(income.categoryId).toBe(SUBSIDY_CATEGORY_ID);
 
     const stats = store.yearStats(2026);
-    expect(stats.subsidyReceived).toBe(5000);
-    expect(stats.subsidyPending).toBe(5000);
+    // 補助一律視為已入帳：統計包含全部補助
+    expect(stats.subsidyReceived).toBe(10000);
+    expect(stats.subsidyCount).toBe(2);
   });
 
   it("adds and renames subsidy kinds, renaming matching subsidies", () => {
@@ -85,5 +86,19 @@ describe('ChildcareStore', () => {
     store.renameKind("birth-grant", "生育津貼");
     expect(store.kindMeta("birth-grant").label).toBe("生育津貼");
     expect(store.canRemoveKind("birth-grant")).toBe(false);
+  });
+
+  it("changes a kind icon and manages bank accounts", () => {
+    store.renameKind("birth-grant", store.kindMeta("birth-grant").label, "🤰");
+    expect(store.kindMeta("birth-grant").icon).toBe("🤰");
+
+    const post = store.addAccount("郵局", "mom");
+    expect(store.addAccount(" 郵局 ", "mom").id).toBe(post.id);
+    expect(store.accountLabel(post.id)).toBe("郵局・媽媽");
+    store.saveSubsidy({ kind: "birth-grant", title: "生育補助", period: "2026-10", amount: 13000, accountId: post.id, status: "planned", note: "" });
+    expect(store.canRemoveAccount(post.id)).toBe(false);
+    const ctbc = store.addAccount("中國信託", "baby");
+    store.removeAccount(ctbc.id);
+    expect(store.accounts().map((a) => a.bank)).toEqual(["郵局"]);
   });
 });

@@ -403,6 +403,7 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .tx-row__amount { white-space: nowrap; color: var(--text-expense); font-variant-numeric: tabular-nums; }
 .tx-row__amount.income { color: var(--text-income); }
 .amt-expense { color: var(--text-expense); font-size: 1.15rem; -webkit-text-stroke: 0.45px currentColor; }
+.amt-income { color: var(--text-income); font-size: 1.15rem; -webkit-text-stroke: 0.45px currentColor; }
 
 .filters { display: flex; flex-direction: column; gap: 0.6rem; }
 .filters__row { display: grid; grid-template-columns: 10rem 1fr; gap: 0.6rem; }
@@ -570,3 +571,17 @@ input[type='range'] { accent-color: var(--leaf-deep); }
   .toggle-head .view-toggle { order: 1; }
   .toggle-head app-period-switcher { order: 2; flex-basis: 100%; }
 }
+
+/* 補助：類型圖示、入帳帳戶 */
+.icon-pick { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.6rem; }
+.icon-pick__btn {
+  width: 2.3rem; height: 2.3rem; display: grid; place-items: center; font-size: 1.2rem;
+  border: 2px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer;
+}
+.icon-pick__btn:hover { background: var(--peach); }
+.icon-pick__btn.on { background: var(--honey); border-color: var(--wood); }
+.chip--dashed { border-style: dashed; color: var(--ink-soft); }
+.account-edit { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; padding: 0.7rem; background: var(--bg); border-radius: var(--radius-sm); }
+.account-edit__actions { display: flex; gap: 0.5rem; }
+.link-btn { align-self: flex-start; margin-top: 0.4rem; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+.link-btn.danger { color: #b5483a; }

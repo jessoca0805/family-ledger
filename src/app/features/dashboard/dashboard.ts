@@ -62,7 +62,7 @@ import { MonthCalendar } from './month-calendar';
         <h3>托育待辦</h3>
         <a routerLink="/childcare" class="link">前往托育 →</a>
       </header>
-      @if (childcare.unpaidBills().length || childcare.pendingSubsidies().length) {
+      @if (childcare.unpaidBills().length) {
         <ul class="todo-list">
           @for (bill of childcare.unpaidBills(); track bill.id) {
             <li>
@@ -71,15 +71,9 @@ import { MonthCalendar } from './month-calendar';
               <span class="muted">・{{ bill.dueDate.slice(5).replace('-', '/') }} 前</span>
             </li>
           }
-          @for (sub of childcare.pendingSubsidies().slice(0, 4); track sub.id) {
-            <li>
-              <span class="badge badge--info">{{ statusLabel(sub.status) }}</span>
-              {{ sub.title }}（{{ monthName(sub.period) }}）<b>{{ sub.amount | twd }}</b>
-            </li>
-          }
         </ul>
       } @else {
-        <p class="muted">沒有待繳的托嬰費或待入帳的補助 🌷</p>
+        <p class="muted">沒有待繳的托嬰費 🌷</p>
       }
     </section>
 
@@ -146,9 +140,5 @@ export class Dashboard {
 
   protected monthName(month: string): string {
     return `${Number(month.slice(5))} 月`;
-  }
-
-  protected statusLabel(status: string): string {
-    return { planned: '待申請', applied: '申請中', approved: '已核准' }[status] ?? '';
   }
 }

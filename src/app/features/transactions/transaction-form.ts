@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Modal } from '../../shared/components/modal';
+import { MoneyInput } from '../../shared/directives/money-input';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService, TxEditorState } from '../../core/services/ui.service';
@@ -11,7 +12,7 @@ import { todayStr } from '../../core/utils/date';
 
 @Component({
   selector: 'app-transaction-form',
-  imports: [Modal, FormsModule],
+  imports: [Modal, FormsModule, MoneyInput],
   template: `
     <app-modal [title]="state().tx ? '編輯這筆帳' : '記一筆'" (closed)="closed.emit()">
       <form class="form" (ngSubmit)="save()">
@@ -24,7 +25,7 @@ import { todayStr } from '../../core/utils/date';
           <span>金額</span>
           <div class="amount-input">
             <b>$</b>
-            <input type="number" inputmode="numeric" min="1" name="amount" required
+            <input appMoney name="amount" required
               [ngModel]="amount()" (ngModelChange)="amount.set($event)" placeholder="0" autofocus />
           </div>
         </label>

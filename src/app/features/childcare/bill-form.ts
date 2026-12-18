@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { Modal } from '../../shared/components/modal';
+import { MoneyInput } from '../../shared/directives/money-input';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { SettingsStore } from '../../core/stores/settings.store';
@@ -11,7 +12,7 @@ const PRESET_ITEMS = ['月費', '註冊費', '餐點費', '尿布／用品費', 
 
 @Component({
   selector: 'app-bill-form',
-  imports: [Modal, TwdPipe],
+  imports: [Modal, TwdPipe, MoneyInput],
   template: `
     <app-modal [title]="bill() ? '編輯托嬰帳單' : '新增托嬰帳單'" (closed)="closed.emit()">
       <div class="form">
@@ -35,7 +36,7 @@ const PRESET_ITEMS = ['月費', '註冊費', '餐點費', '尿布／用品費', 
           @for (item of items(); track $index) {
             <div class="item-row">
               <input type="text" [value]="item.label" (input)="patchItem($index, { label: val($event) })" aria-label="項目名稱" />
-              <input type="number" min="0" inputmode="numeric" [value]="item.amount" (input)="patchItem($index, { amount: +val($event) })" aria-label="金額" />
+              <input appMoney [money]="item.amount" (moneyChange)="patchItem($index, { amount: $event ?? 0 })" aria-label="金額" />
               <button type="button" class="icon-btn" (click)="removeItem($index)" aria-label="移除項目">✕</button>
             </div>
           }
@@ -48,7 +49,7 @@ const PRESET_ITEMS = ['月費', '註冊費', '餐點費', '尿布／用品費', 
 
         <label class="field">
           <span>政府補助直接折抵 <small class="hint">（準公共化補助通常由托嬰中心直接扣除）</small></span>
-          <input type="number" min="0" inputmode="numeric" [value]="subsidyOffset()" (input)="subsidyOffset.set(+val($event))" />
+          <input appMoney [money]="subsidyOffset()" (moneyChange)="subsidyOffset.set($event ?? 0)" />
         </label>
 
         <div class="calc card tone-butter">

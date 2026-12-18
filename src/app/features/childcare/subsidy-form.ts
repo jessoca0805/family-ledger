@@ -2,14 +2,21 @@ import { Component, computed, inject, input, OnInit, output, signal } from '@ang
 import { Modal } from '../../shared/components/modal';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { UiService } from '../../core/services/ui.service';
-import { Subsidy, SubsidyKind } from '../../core/models/childcare';
+import {
+  AccountOwner,
+  BANK_SUGGESTIONS,
+  Subsidy,
+  SUBSIDY_ICONS,
+  SubsidyKind,
+} from '../../core/models/childcare';
+import { MoneyInput } from '../../shared/directives/money-input';
 import { monthOf, todayStr } from '../../core/utils/date';
 
 type KindEdit = 'none' | 'add' | 'rename';
 
 @Component({
   selector: 'app-subsidy-form',
-  imports: [Modal],
+  imports: [Modal, MoneyInput],
   template: `
     <app-modal [title]="subsidy() ? '編輯補助' : '新增補助／津貼'" (closed)="closed.emit()">
       <div class="form">
@@ -27,6 +34,12 @@ type KindEdit = 'none' | 'add' | 'rename';
           </div>
 
           @if (kindEdit() !== 'none') {
+            <div class="icon-pick" role="radiogroup" aria-label="類型圖示">
+              @for (ic of icons; track ic) {
+                <button type="button" class="icon-pick__btn" role="radio" [class.on]="kindIcon() === ic"
+                  [attr.aria-checked]="kindIcon() === ic" (click)="kindIcon.set(ic)">{{ ic }}</button>
+              }
+            </div>
             <div class="kind-edit">
               <input
                 type="text"
@@ -53,10 +66,42 @@ type KindEdit = 'none' | 'add' | 'rename';
           <span>名稱</span>
           <div class="kind-name">
             <input type="text" [value]="meta().label" readonly aria-label="名稱（依補助類型）" />
-            <button type="button" class="btn btn--ghost btn--small" (click)="startRename()">✏️ 改名</button>
+            <button type="button" class="btn btn--ghost btn--small" (click)="startRename()">✏️ 改名／圖示</button>
           </div>
           <small class="hint">名稱跟著補助類型；改名會一起更新這個類型的其他補助。</small>
         </div>
+
+        <fieldset class="field">
+          <legend>入帳帳戶 <small class="hint">（哪家銀行、誰的戶頭）</small></legend>
+          <div class="chip-row">
+            @for (a of store.accounts(); track a.id) {
+              <button type="button" class="chip" [class.on]="accountId() === a.id" [attr.aria-pressed]="accountId() === a.id"
+                (click)="accountId.set(accountId() === a.id ? '' : a.id)">🏦 {{ store.accountLabel(a.id) }}</button>
+            }
+            <button type="button" class="chip chip--dashed" [class.on]="addingAccount()" (click)="startAddAccount()">＋ 新增帳戶</button>
+          </div>
+          @if (addingAccount()) {
+            <div class="account-edit">
+              <input type="text" list="bank-list" [value]="bankDraft()" (input)="bankDraft.set(val($event))"
+                (keydown.enter)="confirmAccount()" placeholder="銀行，例如：郵局、中國信託" aria-label="銀行名稱" />
+              <datalist id="bank-list">
+                @for (b of banks; track b) { <option [value]="b"></option> }
+              </datalist>
+              <div class="chip-row" role="radiogroup" aria-label="誰的戶頭">
+                @for (o of owners(); track o.id) {
+                  <button type="button" class="chip chip--small" role="radio" [class.on]="ownerDraft() === o.id"
+                    [attr.aria-checked]="ownerDraft() === o.id" (click)="ownerDraft.set(o.id)">{{ o.label }}的戶頭</button>
+                }
+              </div>
+              <div class="account-edit__actions">
+                <button type="button" class="btn btn--primary btn--small" (click)="confirmAccount()">加入</button>
+                <button type="button" class="btn btn--ghost btn--small" (click)="addingAccount.set(false)">取消</button>
+              </div>
+            </div>
+          } @else if (accountId() && store.canRemoveAccount(accountId()) ) {
+            <button type="button" class="link-btn danger" (click)="removeAccount()">刪除這個帳戶</button>
+          }
+        </fieldset>
 
         <div class="field-row">
           <label class="field">
@@ -65,7 +110,7 @@ type KindEdit = 'none' | 'add' | 'rename';
           </label>
           <label class="field">
             <span>金額</span>
-            <input type="text" inputmode="numeric" autocomplete="off" [value]="amountText()" (input)="onAmount($event)" placeholder="例如：13,000" />
+            <input appMoney [money]="amount()" (moneyChange)="amount.set($event)" placeholder="例如：13,000" />
           </label>
         </div>
 
@@ -76,6 +121,9 @@ type KindEdit = 'none' | 'add' | 'rename';
 
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <div class="form-actions">
+          @if (subsidy()) {
+            <button type="button" class="btn btn--ghost danger" (click)="remove()">刪除</button>
+          }
           <span class="spacer"></span>
           <button type="button" class="btn btn--ghost" (click)="closed.emit()">取消</button>
           <button type="button" class="btn btn--primary" (click)="save()">儲存</button>
@@ -101,6 +149,17 @@ export class SubsidyForm implements OnInit {
 
   protected readonly kindEdit = signal<KindEdit>('none');
   protected readonly kindDraft = signal('');
+  protected readonly kindIcon = signal('✨');
+  protected readonly icons = SUBSIDY_ICONS;
+
+  protected readonly accountId = signal('');
+  protected readonly addingAccount = signal(false);
+  protected readonly bankDraft = signal('');
+  protected readonly ownerDraft = signal<AccountOwner>('mom');
+  protected readonly banks = BANK_SUGGESTIONS;
+  protected readonly owners = computed<{ id: AccountOwner; label: string }[]>(() =>
+    (['dad', 'mom', 'baby'] as const).map((id) => ({ id, label: this.store.ownerName(id) })),
+  );
 
   protected readonly meta = computed(() => this.store.kindMeta(this.kind()));
 
@@ -111,26 +170,7 @@ export class SubsidyForm implements OnInit {
     this.startDate.set(s.startDate ?? `${s.period}-01`);
     this.amount.set(s.amount);
     this.note.set(s.note);
-  }
-
-  /** 金額顯示千分位逗號，例如 13,000 */
-  protected amountText(): string {
-    const n = this.amount();
-    return n ? n.toLocaleString('en-US') : '';
-  }
-
-  /** 只保留數字並即時加上千分位；游標維持在同一個數字後面 */
-  protected onAmount(e: Event): void {
-    const el = e.target as HTMLInputElement;
-    const caret = el.selectionStart ?? el.value.length;
-    const digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
-    const digits = el.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
-    this.amount.set(digits ? Number(digits) : null);
-    const text = digits ? Number(digits).toLocaleString('en-US') : '';
-    el.value = text;
-    let pos = 0;
-    for (let seen = 0; pos < text.length && seen < digitsBefore; pos++) if (/\d/.test(text[pos])) seen++;
-    el.setSelectionRange(pos, pos);
+    this.accountId.set(s.accountId ?? '');
   }
 
   protected val(e: Event): string {
@@ -144,11 +184,13 @@ export class SubsidyForm implements OnInit {
 
   protected startAdd(): void {
     this.kindDraft.set('');
+    this.kindIcon.set('✨');
     this.kindEdit.set('add');
   }
 
   protected startRename(): void {
     this.kindDraft.set(this.meta().label);
+    this.kindIcon.set(this.meta().icon);
     this.kindEdit.set('rename');
   }
 
@@ -156,11 +198,11 @@ export class SubsidyForm implements OnInit {
     const label = this.kindDraft().trim();
     if (!label) return;
     if (this.kindEdit() === 'add') {
-      this.kind.set(this.store.addKind(label).id);
+      this.kind.set(this.store.addKind(label, this.kindIcon()).id);
       this.ui.notify('已新增類型 ✨');
     } else {
-      this.store.renameKind(this.kind(), label);
-      this.ui.notify('類型已改名');
+      this.store.renameKind(this.kind(), label, this.kindIcon());
+      this.ui.notify('類型已更新');
     }
     this.kindEdit.set('none');
   }
@@ -169,6 +211,32 @@ export class SubsidyForm implements OnInit {
     this.store.removeKind(this.kind());
     this.kind.set(this.kinds()[0]?.id ?? 'other');
     this.kindEdit.set('none');
+  }
+
+  protected startAddAccount(): void {
+    this.bankDraft.set('');
+    this.ownerDraft.set('mom');
+    this.addingAccount.set(true);
+  }
+
+  protected confirmAccount(): void {
+    const bank = this.bankDraft().trim();
+    if (!bank) return;
+    this.accountId.set(this.store.addAccount(bank, this.ownerDraft()).id);
+    this.addingAccount.set(false);
+  }
+
+  protected removeAccount(): void {
+    this.store.removeAccount(this.accountId());
+    this.accountId.set('');
+  }
+
+  protected remove(): void {
+    const sub = this.subsidy();
+    if (!sub || !confirm(`確定刪除「${sub.title}」？`)) return;
+    this.store.removeSubsidy(sub.id);
+    this.ui.notify('已刪除');
+    this.closed.emit();
   }
 
   protected save(): void {
@@ -183,6 +251,7 @@ export class SubsidyForm implements OnInit {
         period: monthOf(this.startDate()),
         startDate: this.startDate(),
         amount,
+        accountId: this.accountId() || undefined,
         status: existing?.status ?? 'planned',
         appliedDate: existing?.appliedDate,
         note: this.note().trim(),

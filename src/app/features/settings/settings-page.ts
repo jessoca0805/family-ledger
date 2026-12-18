@@ -13,10 +13,11 @@ import { BillItem } from '../../core/models/childcare';
 import { todayStr } from '../../core/utils/date';
 import { Mascot } from '../../shared/components/mascot';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
+import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, Mascot, TwdPipe],
+  imports: [FormsModule, Mascot, TwdPipe, MoneyInput],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -138,7 +139,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
           </label>
           <label class="field">
             <span>每月補助直接折抵</span>
-            <input type="number" name="offset" min="0" [(ngModel)]="draft.daycare.defaultSubsidyOffset" />
+            <input appMoney name="offset" [(ngModel)]="draft.daycare.defaultSubsidyOffset" />
           </label>
         </div>
         <fieldset class="field">
@@ -146,7 +147,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
           @for (item of items(); track $index) {
             <div class="item-row">
               <input [value]="item.label" (input)="patchItem($index, 'label', $event)" aria-label="項目名稱" />
-              <input type="number" min="0" [value]="item.amount" (input)="patchItem($index, 'amount', $event)" aria-label="金額" />
+              <input appMoney [money]="item.amount" (moneyChange)="patchAmount($index, $event ?? 0)" aria-label="金額" />
               <button type="button" class="icon-btn" (click)="removeItem($index)" aria-label="移除">✕</button>
             </div>
           }
@@ -213,6 +214,10 @@ export class SettingsPage implements OnInit {
   protected estimate(): number {
     const total = this.items().reduce((s, i) => s + (Number(i.amount) || 0), 0);
     return Math.max(0, total - (Number(this.draft.daycare.defaultSubsidyOffset) || 0));
+  }
+
+  protected patchAmount(index: number, amount: number): void {
+    this.items.update((list) => list.map((it, i) => (i === index ? { ...it, amount } : it)));
   }
 
   protected patchItem(index: number, key: keyof BillItem, e: Event): void {

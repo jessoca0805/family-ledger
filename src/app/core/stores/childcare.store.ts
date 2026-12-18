@@ -4,6 +4,8 @@ import { LedgerStore } from './ledger.store';
 import { SettingsStore } from './settings.store';
 import { DAYCARE_CATEGORY_ID, SUBSIDY_CATEGORY_ID } from '../data/categories';
 import {
+  AccountOwner,
+  BankAccount,
   billNet,
   billTotal,
   ChildcareBill,
@@ -21,8 +23,9 @@ export interface ChildcareYearStats {
   gross: number;
   offset: number;
   paid: number;
+  /** 補助都是已入帳才記錄，這裡就是補助總額 */
   subsidyReceived: number;
-  subsidyPending: number;
+  subsidyCount: number;
   netBurden: number;
   unpaidCount: number;
   unpaidAmount: number;
@@ -40,6 +43,10 @@ export class ChildcareStore {
   private readonly billState = syncedList<ChildcareBill>('childcare-bills');
   private readonly subsidyState = syncedList<Subsidy>('subsidies');
   private readonly kindState = syncedValue<SubsidyKindDef[]>('subsidy-kinds', SUBSIDY_KINDS);
+  private readonly accountState = syncedList<BankAccount>('bank-accounts');
+
+  /** 補助入帳帳戶 */
+  readonly accounts = computed(() => this.accountState());
 
   /** 補助類型（內建＋自訂，可改名） */
   readonly subsidyKinds = computed(() => this.kindState());
@@ -52,9 +59,6 @@ export class ChildcareStore {
   );
 
   readonly unpaidBills = computed(() => this.bills().filter((b) => b.status === 'unpaid'));
-  readonly pendingSubsidies = computed(() =>
-    this.subsidies().filter((s) => s.status !== 'received'),
-  );
 
   yearStats(year: number): ChildcareYearStats {
     return this.periodStats(`${year}-`);
@@ -69,18 +73,13 @@ export class ChildcareStore {
     const paidBills = bills.filter((b) => b.status === 'paid');
     const unpaid = bills.filter((b) => b.status === 'unpaid');
     const paid = paidBills.reduce((s, b) => s + billNet(b), 0);
-    const subsidyReceived = subs
-      .filter((s) => s.status === 'received')
-      .reduce((sum, s) => sum + s.amount, 0);
-    const subsidyPending = subs
-      .filter((s) => s.status !== 'received')
-      .reduce((sum, s) => sum + s.amount, 0);
+    const subsidyReceived = subs.reduce((sum, s) => sum + s.amount, 0);
     return {
       gross,
       offset,
       paid,
       subsidyReceived,
-      subsidyPending,
+      subsidyCount: subs.length,
       netBurden: paid - subsidyReceived,
       unpaidCount: unpaid.length,
       unpaidAmount: unpaid.reduce((s, b) => s + billNet(b), 0),
@@ -172,20 +171,59 @@ export class ChildcareStore {
     );
   }
 
-  addKind(label: string): SubsidyKindDef {
-    const kind: SubsidyKindDef = { id: `custom-${uid()}`, label: label.trim(), icon: '✨', hint: '' };
+  addKind(label: string, icon = '✨'): SubsidyKindDef {
+    const kind: SubsidyKindDef = { id: `custom-${uid()}`, label: label.trim(), icon, hint: '' };
     this.kindState.update((list) => [...list, kind]);
     return kind;
   }
 
-  /** 類型改名時，原本用舊名稱的補助也一起改名 */
-  renameKind(id: SubsidyKind, label: string): void {
+  /** 類型改名（可一併換圖示）；原本用舊名稱的補助也一起改名 */
+  renameKind(id: SubsidyKind, label: string, icon?: string): void {
     const next = label.trim();
-    const prev = this.kindMeta(id).label;
-    if (!next || next === prev) return;
-    const list = this.kindState().some((k) => k.id === id) ? this.kindState() : [...this.kindState(), this.kindMeta(id)];
-    this.kindState.set(list.map((k) => (k.id === id ? { ...k, label: next } : k)));
-    this.subsidyState.update((subs) => subs.map((s) => (s.kind === id && s.title === prev ? { ...s, title: next } : s)));
+    const meta = this.kindMeta(id);
+    const prev = meta.label;
+    const nextIcon = icon ?? meta.icon;
+    if (!next || (next === prev && nextIcon === meta.icon)) return;
+    const list = this.kindState().some((k) => k.id === id) ? this.kindState() : [...this.kindState(), meta];
+    this.kindState.set(list.map((k) => (k.id === id ? { ...k, label: next, icon: nextIcon } : k)));
+    if (next !== prev) {
+      this.subsidyState.update((subs) => subs.map((s) => (s.kind === id && s.title === prev ? { ...s, title: next } : s)));
+    }
+  }
+
+  // ───────── 入帳帳戶 ─────────
+
+  account(id: string | undefined): BankAccount | undefined {
+    return id ? this.accountState().find((a) => a.id === id) : undefined;
+  }
+
+  ownerName(owner: AccountOwner): string {
+    const st = this.settingsStore.settings();
+    return owner === 'dad' ? st.dadName : owner === 'mom' ? st.momName : st.babyName;
+  }
+
+  /** 例如「郵局・媽媽」 */
+  accountLabel(id: string | undefined): string {
+    const a = this.account(id);
+    return a ? `${a.bank}・${this.ownerName(a.owner)}` : '';
+  }
+
+  addAccount(bank: string, owner: AccountOwner): BankAccount {
+    const name = bank.trim();
+    const same = this.accountState().find((a) => a.bank === name && a.owner === owner);
+    if (same) return same;
+    const account: BankAccount = { id: uid(), bank: name, owner };
+    this.accountState.update((list) => [...list, account]);
+    return account;
+  }
+
+  /** 沒有補助在用的帳戶才能刪 */
+  canRemoveAccount(id: string): boolean {
+    return !this.subsidyState().some((s) => s.accountId === id);
+  }
+
+  removeAccount(id: string): void {
+    if (this.canRemoveAccount(id)) this.accountState.update((list) => list.filter((a) => a.id !== id));
   }
 
   /** 只有自訂、且沒有補助在用的類型可以刪 */
