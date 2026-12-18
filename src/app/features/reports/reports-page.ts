@@ -69,8 +69,8 @@ interface Bar {
             }
           </div>
           <div class="colchart__cols" [style.grid-template-columns]="'repeat(' + bars().length + ', 1fr)'">
-            @for (m of bars(); track m.key) {
-              <div class="colchart__col" tabindex="0">
+            @for (m of bars(); track m.key; let i = $index) {
+              <div class="colchart__col" tabindex="0" [class.tip-left]="i < bars().length / 2" [class.tip-right]="i >= bars().length / 2">
                 <div class="colchart__bars">
                   <span class="bar bar--income" [style.height.%]="(m.income / scaleMax()) * 100"></span>
                   <span class="bar bar--expense" [style.height.%]="(m.expense / scaleMax()) * 100"></span>

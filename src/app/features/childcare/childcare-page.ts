@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { DatePicker } from '../../shared/components/date-picker';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService } from '../../core/services/ui.service';
@@ -28,7 +29,7 @@ interface SettleDialog {
 
 @Component({
   selector: 'app-childcare-page',
-  imports: [PeriodSwitcher, Mascot, Modal, TwdPipe, BillForm, SubsidyForm],
+  imports: [PeriodSwitcher, Mascot, Modal, TwdPipe, BillForm, SubsidyForm, DatePicker],
   template: `
     <section class="hero card hero--childcare">
       <app-mascot kind="baby" [size]="72" [label]="s().babyName" [photo]="s().babyPhoto" />
@@ -171,10 +172,10 @@ interface SettleDialog {
       <app-modal [title]="d.mode === 'bill' ? '登記繳費' : '登記入帳'" (closed)="settle.set(null)">
         <div class="form">
           <p class="settle-summary">{{ d.title }}<b>{{ d.amount | twd }}</b></p>
-          <label class="field">
+          <div class="field">
             <span>{{ d.mode === 'bill' ? '繳費日期' : '入帳日期' }}</span>
-            <input type="date" [value]="settleDate()" (input)="settleDate.set($any($event.target).value)" />
-          </label>
+            <app-date-picker [(value)]="settleDate" [label]="d.mode === 'bill' ? '繳費日期' : '入帳日期'" />
+          </div>
           <fieldset class="field">
             <legend>{{ d.mode === 'bill' ? '誰付的' : '匯入誰的帳戶' }}</legend>
             <div class="chip-row">

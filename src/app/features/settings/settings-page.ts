@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { DatePicker } from '../../shared/components/date-picker';
 import { FormsModule } from '@angular/forms';
 import { DEFAULT_LEDGER_NAME, SettingsStore } from '../../core/stores/settings.store';
 import { toSquareThumbnail } from '../../core/utils/image';
@@ -17,7 +18,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, Mascot, TwdPipe, MoneyInput],
+  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -108,10 +109,10 @@ import { MoneyInput } from '../../shared/directives/money-input';
           }
         </div>
         <p class="hint member-hint">大頭照會顯示在首頁、托育頁和報表的分攤結算。照片會自動裁成正方形，按「儲存設定」後生效。</p>
-        <label class="field">
+        <div class="field">
           <span>寶寶生日（或預產期）</span>
-          <input type="date" name="birthday" [(ngModel)]="draft.babyBirthday" />
-        </label>
+          <app-date-picker [(value)]="draft.babyBirthday" label="寶寶生日" [optional]="true" />
+        </div>
         <label class="field">
           <span>共同開銷分攤比例：{{ draft.dadName }} {{ draft.dadShareRatio }}% ／ {{ draft.momName }} {{ 100 - draft.dadShareRatio }}%</span>
           <input type="range" name="ratio" min="0" max="100" step="5" [(ngModel)]="draft.dadShareRatio" />

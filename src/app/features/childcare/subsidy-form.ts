@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { DatePicker } from '../../shared/components/date-picker';
 import { Modal } from '../../shared/components/modal';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { UiService } from '../../core/services/ui.service';
@@ -16,7 +17,7 @@ type KindEdit = 'none' | 'add' | 'rename';
 
 @Component({
   selector: 'app-subsidy-form',
-  imports: [Modal, MoneyInput],
+  imports: [Modal, MoneyInput, DatePicker],
   template: `
     <app-modal [title]="subsidy() ? '編輯補助' : '新增補助／津貼'" (closed)="closed.emit()">
       <div class="form">
@@ -104,10 +105,10 @@ type KindEdit = 'none' | 'add' | 'rename';
         </fieldset>
 
         <div class="field-row">
-          <label class="field">
+          <div class="field">
             <span>起始日期</span>
-            <input type="date" [value]="startDate()" (input)="startDate.set(val($event))" />
-          </label>
+            <app-date-picker [(value)]="startDate" label="起始日期" />
+          </div>
           <label class="field">
             <span>金額</span>
             <input appMoney [money]="amount()" (moneyChange)="amount.set($event)" placeholder="例如：13,000" />

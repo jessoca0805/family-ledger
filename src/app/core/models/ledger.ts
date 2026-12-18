@@ -8,6 +8,14 @@ export interface Category {
   icon: string;
   type: TxType;
   group: string;
+  /** 已刪除：不再出現在選單，但舊帳目仍顯示原本的名稱與圖示 */
+  hidden?: boolean;
+}
+
+/** 分類群組（例如：居住、飲食） */
+export interface CategoryGroup {
+  name: string;
+  type: TxType;
 }
 
 /** 由其他模組自動產生的帳目會帶來源，避免在記帳頁被誤改 */

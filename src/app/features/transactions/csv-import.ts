@@ -15,11 +15,15 @@ import { monthLabel, monthOf } from '../../core/utils/date';
   template: `
     <app-modal title="匯入 CSV" (closed)="closed.emit()">
       <div class="form">
-        <label class="field">
+        <div class="field">
           <span>選擇 CSV 檔</span>
-          <input type="file" accept=".csv,text/csv" (change)="pick($event)" />
+          <label class="file-pick">
+            <input type="file" accept=".csv,text/csv" (change)="pick($event)" />
+            <span class="btn btn--ghost btn--small">📂 選擇檔案</span>
+            <span class="file-pick__name" [class.muted]="!fileName()">{{ fileName() || '還沒選擇檔案' }}</span>
+          </label>
           <small class="hint">支援記帳 App 匯出的格式：日期、帳戶、主分類、子分類、金額、收入/支出、備忘文字。</small>
-        </label>
+        </div>
         @if (error()) { <p class="form-error">{{ error() }}</p> }
 
         @if (rows().length) {
@@ -123,8 +127,11 @@ export class CsvImport {
     this.fresh().filter((r) => r.type === 'expense').reduce((s, r) => s + r.amount, 0),
   );
 
+  protected readonly fileName = signal('');
+
   protected async pick(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0];
+    this.fileName.set(file?.name ?? '');
     this.error.set('');
     this.rows.set([]);
     if (!file) return;

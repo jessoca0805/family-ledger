@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { DatePicker } from '../../shared/components/date-picker';
 import { Modal } from '../../shared/components/modal';
 import { MoneyInput } from '../../shared/directives/money-input';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
@@ -12,19 +13,19 @@ const PRESET_ITEMS = ['月費', '註冊費', '餐點費', '尿布／用品費', 
 
 @Component({
   selector: 'app-bill-form',
-  imports: [Modal, TwdPipe, MoneyInput],
+  imports: [Modal, TwdPipe, MoneyInput, DatePicker],
   template: `
     <app-modal [title]="bill() ? '編輯托嬰帳單' : '新增托嬰帳單'" (closed)="closed.emit()">
       <div class="form">
         <div class="field-row">
-          <label class="field">
+          <div class="field">
             <span>帳單月份</span>
-            <input type="month" [value]="month()" (input)="onMonth(val($event))" />
-          </label>
-          <label class="field">
+            <app-date-picker mode="month" [value]="month()" (valueChange)="onMonth($event)" label="帳單月份" />
+          </div>
+          <div class="field">
             <span>繳費期限</span>
-            <input type="date" [value]="dueDate()" (input)="dueDate.set(val($event))" />
-          </label>
+            <app-date-picker [(value)]="dueDate" label="繳費期限" />
+          </div>
         </div>
         <label class="field">
           <span>托嬰中心／保母</span>

@@ -490,6 +490,9 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .bar--expense { background: var(--series-expense); }
 .colchart__label { position: absolute; bottom: -1.5rem; font-size: 0.75rem; color: var(--ink-soft); }
 .colchart .tooltip { bottom: auto; top: 0; }
+/* 長條圖提示框往圖表內側展開，靠邊的欄位也不會超出卡片 */
+.colchart__col.tip-left .tooltip { left: 0; transform: none; }
+.colchart__col.tip-right .tooltip { left: auto; right: 0; transform: none; }
 
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
@@ -585,3 +588,66 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .account-edit__actions { display: flex; gap: 0.5rem; }
 .link-btn { align-self: flex-start; margin-top: 0.4rem; padding: 0; border: 0; background: none; font: inherit; font-size: 0.85rem; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
 .link-btn.danger { color: #b5483a; }
+
+/* ── 日期選擇（取代瀏覽器原生 date input）── */
+.date-picker { display: block; min-width: 0; }
+.date-picker__field {
+  width: 100%; display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.55rem 0.8rem; border: 2px solid var(--line); border-radius: var(--radius-sm);
+  background: #fff; text-align: left; cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.date-picker__field:hover { border-color: var(--wood); }
+.date-picker__field.is-open, .date-picker__field:focus-visible { border-color: var(--wood); box-shadow: 0 0 0 4px var(--leaf-soft); outline: none; }
+.date-picker__field.is-empty .date-picker__text { color: var(--ink-soft); }
+.date-picker__icon { font-size: 1rem; }
+.date-picker__text { flex: 1; font-variant-numeric: tabular-nums; }
+.date-picker__caret { color: var(--ink-soft); font-size: 0.8rem; }
+.date-picker__pop {
+  /* 以 popover 顯示在最上層，位置由元件依欄位計算 */
+  position: fixed; inset: auto; margin: 0; color: inherit; overflow: visible;
+  padding: 0.5rem; box-sizing: border-box;
+  background: var(--paper); border: 2px solid var(--wood); border-radius: 16px;
+  box-shadow: 0 4px 0 var(--line), 0 10px 24px rgba(63, 51, 38, 0.18);
+}
+.date-picker__pop:popover-open { animation: fade 0.12s; }
+.date-picker__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.date-picker__head b { font-weight: normal; font-size: 1rem; }
+.date-picker__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.date-picker__wd { text-align: center; font-size: 0.75rem; color: var(--ink-soft); padding: 0.15rem 0; }
+.date-picker__wd.weekend { color: var(--text-expense); }
+.date-picker__day {
+  height: 2.2rem; min-width: 0; padding: 0; border: 2px solid transparent; border-radius: 10px;
+  background: transparent; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.date-picker__day:hover { background: var(--peach); }
+.date-picker__day.out { color: #c4b8a4; }
+.date-picker__day.today { border-color: var(--leaf-deep); }
+.date-picker__day.on { background: var(--honey); border-color: var(--wood); }
+.date-picker__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.date-picker__months .date-picker__day { height: 2.6rem; }
+.date-picker__foot { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+
+/* 記一筆：分類新增／修改 */
+.legend-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 0.5rem; }
+.cat-add-row { margin-top: 0.5rem; }
+.cat-editor { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.7rem; padding: 0.8rem; background: var(--bg); border-radius: var(--radius-sm); }
+.cat-editor__title { margin: 0; font-size: 0.9rem; }
+.cat-editor .icon-pick { margin-top: 0; }
+.legend-row__actions { display: flex; gap: 0.4rem; }
+.group-head { display: flex; align-items: center; justify-content: space-between; }
+.group-head .link-btn { margin: 0; font-size: 0.78rem; }
+.cat-chip-wrap { position: relative; display: grid; }
+.cat-chip__del {
+  position: absolute; top: 0.25rem; right: 0.25rem; width: 1.5rem; height: 1.5rem; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--wood);
+  background: var(--paper); color: #b5483a; font-size: 0.75rem; line-height: 1; cursor: pointer;
+}
+.cat-chip__del:hover { background: #f6d4cc; }
+.cat-chip.is-editing { background: var(--honey); border-color: var(--wood); }
+
+/* 檔案選擇：隱藏原生樣式，用按鈕＋檔名呈現 */
+.file-pick { display: flex; align-items: center; gap: 0.6rem; min-width: 0; cursor: pointer; }
+.file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-pick:focus-within .btn { box-shadow: 0 0 0 4px var(--leaf-soft); }
+.file-pick__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
