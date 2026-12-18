@@ -18,9 +18,9 @@ import { TxRow } from '../transactions/tx-row';
   template: `
     <section class="hero card">
       <div class="hero__family">
-        <app-mascot kind="dad" [size]="64" [label]="s().dadName" />
-        <app-mascot kind="baby" [size]="54" [label]="s().babyName" />
-        <app-mascot kind="mom" [size]="64" [label]="s().momName" />
+        <app-mascot kind="dad" [size]="64" [label]="s().dadName" [photo]="s().dadPhoto" />
+        <app-mascot kind="baby" [size]="54" [label]="s().babyName" [photo]="s().babyPhoto" />
+        <app-mascot kind="mom" [size]="64" [label]="s().momName" [photo]="s().momPhoto" />
       </div>
       <div class="hero__text">
         <p class="hero__hello">{{ greeting() }}</p>

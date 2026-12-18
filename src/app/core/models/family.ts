@@ -34,6 +34,10 @@ export interface FamilySettings {
   dadName: string;
   momName: string;
   babyName: string;
+  /** 成員大頭照（已縮小的 data URL），空字串代表使用插畫角色 */
+  dadPhoto: string;
+  momPhoto: string;
+  babyPhoto: string;
   /** YYYY-MM-DD，空字串代表尚未設定 */
   babyBirthday: string;
   /** 共同開銷中爸爸負擔的比例（0–100），媽媽負擔其餘 */

@@ -10,6 +10,9 @@ export const DEFAULT_SETTINGS: FamilySettings = {
   dadName: '爸爸',
   momName: '媽媽',
   babyName: '寶寶',
+  dadPhoto: '',
+  momPhoto: '',
+  babyPhoto: '',
   babyBirthday: '',
   dadShareRatio: 50,
   daycare: {

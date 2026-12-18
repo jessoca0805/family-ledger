@@ -7,6 +7,8 @@ import { SyncService } from '../../core/sync/sync.service';
 import { UiService } from '../../core/services/ui.service';
 import { buildSampleData } from '../../core/data/sample-data';
 import { DAYCARE_TYPE_LABEL, DaycareType, FamilySettings } from '../../core/models/family';
+
+type MemberId = 'dad' | 'mom' | 'baby';
 import { BillItem } from '../../core/models/childcare';
 import { todayStr } from '../../core/utils/date';
 import { Mascot } from '../../shared/components/mascot';
@@ -86,22 +88,25 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
       <section class="card">
         <header class="card__head"><h3>👨‍👩‍👧 家庭成員</h3></header>
         <div class="member-grid">
-          <label class="field member">
-            <app-mascot kind="dad" [size]="52" label="爸爸" />
-            <span>爸爸的稱呼</span>
-            <input name="dad" [(ngModel)]="draft.dadName" required />
-          </label>
-          <label class="field member">
-            <app-mascot kind="mom" [size]="52" label="媽媽" />
-            <span>媽媽的稱呼</span>
-            <input name="mom" [(ngModel)]="draft.momName" required />
-          </label>
-          <label class="field member">
-            <app-mascot kind="baby" [size]="52" label="寶寶" />
-            <span>寶寶的小名</span>
-            <input name="baby" [(ngModel)]="draft.babyName" required />
-          </label>
+          @for (m of members; track m.id) {
+            <div class="member">
+              <app-mascot [kind]="m.id" [size]="72" [label]="m.who + '的大頭照'" [photo]="memberPhotos()[m.id]" />
+              <div class="member__photo-actions">
+                <label class="btn btn--ghost btn--small">📷 {{ memberPhotos()[m.id] ? '換照片' : '上傳照片' }}
+                  <input type="file" accept="image/*" hidden (change)="pickMemberPhoto(m.id, $event)" />
+                </label>
+                @if (memberPhotos()[m.id]) {
+                  <button type="button" class="btn btn--ghost btn--small" (click)="setMemberPhoto(m.id, '')">改回插畫</button>
+                }
+              </div>
+              <label class="field">
+                <span>{{ m.nameLabel }}</span>
+                <input [name]="m.id" [(ngModel)]="draft[m.nameKey]" required />
+              </label>
+            </div>
+          }
         </div>
+        <p class="hint member-hint">大頭照會顯示在首頁、托育頁和報表的分攤結算。照片會自動裁成正方形，按「儲存設定」後生效。</p>
         <label class="field">
           <span>寶寶生日（或預產期）</span>
           <input type="date" name="birthday" [(ngModel)]="draft.babyBirthday" />
@@ -189,12 +194,20 @@ export class SettingsPage implements OnInit {
   protected readonly items = signal<BillItem[]>([]);
   /** 上傳是非同步的，用 signal 讓預覽即時更新 */
   protected readonly photo = signal('');
+  protected readonly memberPhotos = signal<Record<MemberId, string>>({ dad: '', mom: '', baby: '' });
+
+  protected readonly members = [
+    { id: 'dad', who: '爸爸', nameLabel: '爸爸的稱呼', nameKey: 'dadName' },
+    { id: 'mom', who: '媽媽', nameLabel: '媽媽的稱呼', nameKey: 'momName' },
+    { id: 'baby', who: '寶寶', nameLabel: '寶寶的小名', nameKey: 'babyName' },
+  ] as const;
 
   ngOnInit(): void {
     const s = this.store.settings();
     this.draft = { ...s, daycare: { ...s.daycare } };
     this.items.set(s.daycare.defaultItems.map((i) => ({ ...i })));
     this.photo.set(s.ledgerPhoto);
+    this.memberPhotos.set({ dad: s.dadPhoto, mom: s.momPhoto, baby: s.babyPhoto });
   }
 
   protected estimate(): number {
@@ -223,6 +236,9 @@ export class SettingsPage implements OnInit {
       ...d,
       ledgerName: d.ledgerName.trim() || DEFAULT_LEDGER_NAME,
       ledgerPhoto: this.photo(),
+      dadPhoto: this.memberPhotos().dad,
+      momPhoto: this.memberPhotos().mom,
+      babyPhoto: this.memberPhotos().baby,
       dadName: d.dadName.trim() || '爸爸',
       momName: d.momName.trim() || '媽媽',
       babyName: d.babyName.trim() || '寶寶',
@@ -240,14 +256,30 @@ export class SettingsPage implements OnInit {
   }
 
   protected async pickPhoto(e: Event): Promise<void> {
+    const url = await this.readPhoto(e);
+    if (url) this.photo.set(url);
+  }
+
+  protected async pickMemberPhoto(id: MemberId, e: Event): Promise<void> {
+    const url = await this.readPhoto(e);
+    if (url) this.setMemberPhoto(id, url);
+  }
+
+  protected setMemberPhoto(id: MemberId, url: string): void {
+    this.memberPhotos.update((p) => ({ ...p, [id]: url }));
+  }
+
+  /** 讀取選到的照片並縮成正方形小圖；讀不進來時提示並回傳 null */
+  private async readPhoto(e: Event): Promise<string | null> {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = ''; // 讓同一張照片可以再選一次
-    if (!file) return;
+    if (!file) return null;
     try {
-      this.photo.set(await toSquareThumbnail(file));
+      return await toSquareThumbnail(file);
     } catch {
       this.ui.notify('這張照片讀不進來，換一張試試 📷');
+      return null;
     }
   }
 

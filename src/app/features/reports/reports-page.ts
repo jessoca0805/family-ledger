@@ -101,12 +101,12 @@ interface MonthBar {
         <p class="muted small">計算「全家」與「寶寶」的開銷中，爸媽各自掏腰包的部分；共同帳戶支付的不列入。約定比例 {{ s().dadName }} {{ s().dadShareRatio }}% ： {{ s().momName }} {{ 100 - s().dadShareRatio }}%</p>
         <div class="settle__people">
           <div class="settle__person">
-            <app-mascot kind="dad" [size]="48" [label]="s().dadName" />
+            <app-mascot kind="dad" [size]="48" [label]="s().dadName" [photo]="s().dadPhoto" />
             <small>{{ s().dadName }}已付</small><b>{{ split().dadPaid | twd }}</b>
             <small class="muted">應負擔 {{ split().dadShould | twd }}</small>
           </div>
           <div class="settle__person">
-            <app-mascot kind="mom" [size]="48" [label]="s().momName" />
+            <app-mascot kind="mom" [size]="48" [label]="s().momName" [photo]="s().momPhoto" />
             <small>{{ s().momName }}已付</small><b>{{ split().momPaid | twd }}</b>
             <small class="muted">應負擔 {{ split().momShould | twd }}</small>
           </div>

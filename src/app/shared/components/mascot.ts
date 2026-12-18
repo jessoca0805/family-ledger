@@ -2,11 +2,14 @@ import { Component, input } from '@angular/core';
 
 export type MascotKind = 'dad' | 'mom' | 'baby' | 'piggy';
 
-/** 森林小屋風角色：熊爸爸、兔媽媽、戴葉子帽的寶寶、存錢小豬（純 SVG，無外部圖檔） */
+/** 森林小屋風角色：熊爸爸、兔媽媽、戴葉子帽的寶寶、存錢小豬（純 SVG）；傳入 photo 則改顯示大頭照 */
 @Component({
   selector: 'app-mascot',
   host: { class: 'mascot', '[style.width.px]': 'size()', '[style.height.px]': 'size()' },
   template: `
+    @if (photo()) {
+      <img class="mascot__photo" [src]="photo()" [attr.alt]="label()" />
+    } @else {
     <svg viewBox="0 0 100 100" [attr.aria-label]="label()" role="img"
       fill="none" stroke="#5a4532" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       @switch (kind()) {
@@ -68,10 +71,13 @@ export type MascotKind = 'dad' | 'mom' | 'baby' | 'piggy';
         }
       }
     </svg>
+    }
   `,
 })
 export class Mascot {
   readonly kind = input<MascotKind>('baby');
   readonly size = input(56);
   readonly label = input('');
+  /** 有照片時顯示圓形大頭照，取代插畫 */
+  readonly photo = input('');
 }

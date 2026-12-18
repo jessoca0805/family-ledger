@@ -33,7 +33,7 @@ interface SettleDialog {
   imports: [PeriodSwitcher, Mascot, Modal, TwdPipe, BillForm, SubsidyForm],
   template: `
     <section class="hero card hero--childcare">
-      <app-mascot kind="baby" [size]="72" [label]="s().babyName" />
+      <app-mascot kind="baby" [size]="72" [label]="s().babyName" [photo]="s().babyPhoto" />
       <div class="hero__text">
         <p class="hero__hello">{{ s().babyName }}的托育小本本</p>
         <p class="muted">

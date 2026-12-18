@@ -121,6 +121,10 @@ b, strong { font-weight: 400; }
 
 .mascot { display: inline-block; flex: none; }
 .mascot svg { width: 100%; height: 100%; display: block; }
+.mascot__photo {
+  width: 100%; height: 100%; display: block; object-fit: cover;
+  border-radius: 50%; border: 2.5px solid var(--wood-dark); background: var(--paper);
+}
 
 /* ── Cards & surfaces ────────────────────── */
 .card {
@@ -256,6 +260,18 @@ input:not([type='range']):not([type='file']), select {
   background: #fff; outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+/* 下拉選單不用瀏覽器內建外觀，高度才會和旁邊的輸入框一致（Safari 差最多） */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.6;
+  padding-right: 2.2rem;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a6a4b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 0.75rem;
+}
 input:focus, select:focus { border-color: var(--wood); box-shadow: 0 0 0 4px var(--leaf-soft); }
 input[type='range'] { accent-color: var(--leaf-deep); }
 
@@ -291,7 +307,16 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .ledger-id__fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 
 .member-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin-bottom: 0.9rem; }
-.member { align-items: center; text-align: center; background: var(--bg); border-radius: var(--radius-sm); padding: 0.8rem; }
+.member {
+  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+  text-align: center; background: var(--bg); border-radius: var(--radius-sm); padding: 0.9rem 0.8rem;
+}
+.member .field { align-self: stretch; text-align: left; }
+.member__photo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
+.member-hint { margin: -0.4rem 0 0; }
+
+/* 設定卡片裡一排一排的欄位，彼此留出間距 */
+.card > :is(.field, .field-row, .member-hint) + :is(.field, .field-row) { margin-top: 0.9rem; }
 
 /* ── Modal ───────────────────────────────── */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(63, 51, 38, 0.4); z-index: 40; animation: fade 0.15s; }
