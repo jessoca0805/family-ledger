@@ -2,7 +2,11 @@ import { computed, Injectable } from '@angular/core';
 import { persistedSignal } from '../services/storage.service';
 import { BeneficiaryId, FamilySettings, PayerId } from '../models/family';
 
+export const DEFAULT_LEDGER_NAME = '小家庭家計簿';
+
 export const DEFAULT_SETTINGS: FamilySettings = {
+  ledgerName: DEFAULT_LEDGER_NAME,
+  ledgerPhoto: '',
   dadName: '爸爸',
   momName: '媽媽',
   babyName: '寶寶',

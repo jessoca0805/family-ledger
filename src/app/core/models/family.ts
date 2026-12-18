@@ -27,6 +27,10 @@ export interface DaycareSettings {
 }
 
 export interface FamilySettings {
+  /** 顯示在左上角的家計簿名稱 */
+  ledgerName: string;
+  /** 左上角的家庭照片（已縮小的 data URL），空字串代表使用預設小豬 */
+  ledgerPhoto: string;
   dadName: string;
   momName: string;
   babyName: string;

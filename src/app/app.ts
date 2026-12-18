@@ -13,9 +13,13 @@ import { TransactionForm } from './features/transactions/transaction-form';
     <div class="shell">
       <header class="topbar">
         <a routerLink="/home" class="brand">
-          <app-mascot kind="piggy" [size]="40" label="存錢小豬" />
+          @if (settings().ledgerPhoto) {
+            <img class="brand__photo" [src]="settings().ledgerPhoto" alt="" />
+          } @else {
+            <app-mascot kind="piggy" [size]="40" label="" />
+          }
           <span class="brand__text">
-            <b>小家庭家計簿</b>
+            <b>{{ settings().ledgerName }}</b>
             <small>{{ settings().dadName }}・{{ settings().momName }}・{{ settings().babyName }}</small>
           </span>
         </a>

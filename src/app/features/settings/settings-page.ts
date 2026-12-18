@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { SettingsStore } from '../../core/stores/settings.store';
+import { DEFAULT_LEDGER_NAME, SettingsStore } from '../../core/stores/settings.store';
+import { toSquareThumbnail } from '../../core/utils/image';
 import { StorageService } from '../../core/services/storage.service';
 import { UiService } from '../../core/services/ui.service';
 import { buildSampleData } from '../../core/data/sample-data';
@@ -17,6 +18,34 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
     <header class="page-head"><h1>設定</h1></header>
 
     <form class="form" (ngSubmit)="save()">
+      <section class="card">
+        <header class="card__head"><h3>🏡 家計簿名稱與照片</h3></header>
+        <div class="ledger-id">
+          <div class="ledger-id__photo">
+            @if (photo()) {
+              <img [src]="photo()" alt="目前的家計簿照片" />
+            } @else {
+              <app-mascot kind="piggy" [size]="64" label="預設的存錢小豬" />
+            }
+          </div>
+          <div class="ledger-id__fields">
+            <label class="field">
+              <span>家計簿名稱</span>
+              <input name="ledgerName" [(ngModel)]="draft.ledgerName" maxlength="20" placeholder="小家庭家計簿" />
+            </label>
+            <div class="toolbar">
+              <label class="btn btn--ghost btn--small">📷 {{ photo() ? '更換照片' : '上傳照片' }}
+                <input type="file" accept="image/*" hidden (change)="pickPhoto($event)" />
+              </label>
+              @if (photo()) {
+                <button type="button" class="btn btn--ghost btn--small" (click)="photo.set('')">改回小豬</button>
+              }
+            </div>
+            <p class="hint">會顯示在左上角。照片會自動裁成正方形，按「儲存設定」後生效。</p>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
         <header class="card__head"><h3>👨‍👩‍👧 家庭成員</h3></header>
         <div class="member-grid">
@@ -116,11 +145,14 @@ export class SettingsPage implements OnInit {
 
   protected draft!: FamilySettings;
   protected readonly items = signal<BillItem[]>([]);
+  /** 上傳是非同步的，用 signal 讓預覽即時更新 */
+  protected readonly photo = signal('');
 
   ngOnInit(): void {
     const s = this.store.settings();
     this.draft = { ...s, daycare: { ...s.daycare } };
     this.items.set(s.daycare.defaultItems.map((i) => ({ ...i })));
+    this.photo.set(s.ledgerPhoto);
   }
 
   protected estimate(): number {
@@ -147,6 +179,8 @@ export class SettingsPage implements OnInit {
     const d = this.draft;
     this.store.update({
       ...d,
+      ledgerName: d.ledgerName.trim() || DEFAULT_LEDGER_NAME,
+      ledgerPhoto: this.photo(),
       dadName: d.dadName.trim() || '爸爸',
       momName: d.momName.trim() || '媽媽',
       babyName: d.babyName.trim() || '寶寶',
@@ -161,6 +195,18 @@ export class SettingsPage implements OnInit {
       },
     });
     this.ui.notify('設定已儲存 🌷');
+  }
+
+  protected async pickPhoto(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // 讓同一張照片可以再選一次
+    if (!file) return;
+    try {
+      this.photo.set(await toSquareThumbnail(file));
+    } catch {
+      this.ui.notify('這張照片讀不進來，換一張試試 📷');
+    }
   }
 
   protected exportData(): void {
