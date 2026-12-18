@@ -1,14 +1,18 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { SettingsStore } from '../../core/stores/settings.store';
-import { currentMonth, monthOf } from '../../core/utils/date';
+import { currentMonth, dayInMonth, monthLabel, monthOf } from '../../core/utils/date';
 import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { HBarList } from '../../shared/components/hbar-list';
 import { Mascot } from '../../shared/components/mascot';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 
-interface MonthBar {
-  month: number;
+interface Bar {
+  key: string;
+  label: string;
+  /** 軸上是否顯示標籤（月檢視時只標 1、5、10…，避免擠在一起） */
+  showLabel: boolean;
+  title: string;
   income: number;
   expense: number;
   baby: number;
@@ -18,23 +22,37 @@ interface MonthBar {
   selector: 'app-reports-page',
   imports: [PeriodSwitcher, HBarList, Mascot, TwdPipe],
   template: `
-    <header class="page-head">
+    <header class="page-head reports-head">
       <h1>報表</h1>
-      <app-period-switcher mode="year" [(value)]="year" />
+      <div class="page-head__actions">
+        @if (view() === 'month') {
+          <app-period-switcher mode="month" [(value)]="month" />
+        } @else {
+          <app-period-switcher mode="year" [(value)]="year" />
+        }
+        <div class="segmented report-view" role="group" aria-label="報表範圍">
+          <button type="button" [class.on]="view() === 'year'" [attr.aria-pressed]="view() === 'year'" (click)="view.set('year')">年</button>
+          <button type="button" [class.on]="view() === 'month'" [attr.aria-pressed]="view() === 'month'" (click)="view.set('month')">月</button>
+        </div>
+      </div>
     </header>
 
     <section class="stat-grid">
-      <article class="stat card tone-mint"><small>全年收入</small><b>{{ yearSummary().income | twd }}</b></article>
-      <article class="stat card tone-peach"><small>全年支出</small><b>{{ yearSummary().expense | twd }}</b></article>
-      <article class="stat card tone-sky"><small>全年結餘</small><b>{{ yearSummary().balance | twd: true }}</b>
+      <article class="stat card tone-mint"><small>{{ unit() }}收入</small><b>{{ summary().income | twd }}</b></article>
+      <article class="stat card tone-peach"><small>{{ unit() }}支出</small><b>{{ summary().expense | twd }}</b></article>
+      <article class="stat card tone-sky"><small>{{ unit() }}結餘</small><b>{{ summary().balance | twd: true }}</b>
         <span class="stat__note">儲蓄率 {{ savingRate() }}%</span></article>
-      <article class="stat card tone-pink"><small>🍼 寶寶全年花費</small><b>{{ yearSummary().babyExpense | twd }}</b>
-        <span class="stat__note">平均每月 {{ babyAvg() | twd }}</span></article>
+      <article class="stat card tone-pink"><small>🍼 寶寶{{ unit() }}花費</small><b>{{ summary().babyExpense | twd }}</b>
+        @if (view() === 'year') {
+          <span class="stat__note">平均每月 {{ babyAvg() | twd }}</span>
+        } @else {
+          <span class="stat__note">佔支出 {{ babyShare() }}%</span>
+        }</article>
     </section>
 
     <section class="card viz">
       <header class="card__head">
-        <h3>每月收支</h3>
+        <h3>{{ view() === 'month' ? '每日收支' : '每月收支' }}</h3>
         <button type="button" class="chip chip--small" (click)="showTable.set(!showTable())">
           {{ showTable() ? '📊 看圖表' : '📋 看表格' }}
         </button>
@@ -44,22 +62,22 @@ interface MonthBar {
           <span><i class="swatch swatch--income"></i>收入</span>
           <span><i class="swatch swatch--expense"></i>支出</span>
         </div>
-        <div class="colchart" role="img" [attr.aria-label]="year() + ' 年每月收入與支出長條圖，詳細數字請切換表格'">
+        <div class="colchart" [class.colchart--dense]="view() === 'month'" role="img" [attr.aria-label]="periodLabel() + (view() === 'month' ? '每日' : '每月') + '收入與支出長條圖，詳細數字請切換表格'">
           <div class="colchart__grid">
             @for (t of ticks(); track t) {
               <div class="colchart__tick" [style.bottom.%]="(t / scaleMax()) * 100"><span>{{ short(t) }}</span></div>
             }
           </div>
-          <div class="colchart__cols">
-            @for (m of months(); track m.month) {
+          <div class="colchart__cols" [style.grid-template-columns]="'repeat(' + bars().length + ', 1fr)'">
+            @for (m of bars(); track m.key) {
               <div class="colchart__col" tabindex="0">
                 <div class="colchart__bars">
                   <span class="bar bar--income" [style.height.%]="(m.income / scaleMax()) * 100"></span>
                   <span class="bar bar--expense" [style.height.%]="(m.expense / scaleMax()) * 100"></span>
                 </div>
-                <span class="colchart__label">{{ m.month }}月</span>
+                @if (m.showLabel) { <span class="colchart__label">{{ m.label }}</span> }
                 <span class="tooltip" role="tooltip">
-                  <b>{{ m.month }} 月</b><br />
+                  <b>{{ m.title }}</b><br />
                   <i class="swatch swatch--income"></i>收入 {{ m.income | twd }}<br />
                   <i class="swatch swatch--expense"></i>支出 {{ m.expense | twd }}<br />
                   結餘 {{ m.income - m.expense | twd: true }}
@@ -71,13 +89,15 @@ interface MonthBar {
       } @else {
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>月份</th><th>收入</th><th>支出</th><th>結餘</th><th>寶寶花費</th></tr></thead>
+            <thead><tr><th>{{ view() === 'month' ? '日期' : '月份' }}</th><th>收入</th><th>支出</th><th>結餘</th><th>寶寶花費</th></tr></thead>
             <tbody>
-              @for (m of months(); track m.month) {
+              @for (m of tableRows(); track m.key) {
                 <tr>
-                  <td>{{ m.month }} 月</td><td>{{ m.income | twd }}</td><td>{{ m.expense | twd }}</td>
+                  <td>{{ m.title }}</td><td>{{ m.income | twd }}</td><td>{{ m.expense | twd }}</td>
                   <td>{{ m.income - m.expense | twd: true }}</td><td>{{ m.baby | twd }}</td>
                 </tr>
+              } @empty {
+                <tr><td colspan="5" class="muted">這段期間還沒有紀錄</td></tr>
               }
             </tbody>
           </table>
@@ -87,17 +107,21 @@ interface MonthBar {
 
     <div class="two-col">
       <section class="card">
-        <header class="card__head"><h3>{{ year() }} 年支出分類</h3></header>
+        <header class="card__head"><h3>{{ periodLabel() }}支出分類</h3></header>
         @if (catRows().length) {
-          <app-hbar-list [rows]="catRows()" [limit]="10" caption="全年支出分類" />
-        } @else { <p class="muted">今年還沒有支出紀錄</p> }
+          <app-hbar-list [rows]="catRows()" [limit]="10" [caption]="periodLabel() + '支出分類'" />
+        } @else { <p class="muted">{{ view() === 'month' ? '這個月' : '這一年' }}還沒有支出紀錄</p> }
       </section>
 
       <section class="card settle">
         <header class="card__head">
           <h3>爸媽分攤結算</h3>
         </header>
-        <app-period-switcher [(value)]="settleMonth" />
+        @if (view() === 'year') {
+          <app-period-switcher [(value)]="settleMonth" />
+        } @else {
+          <p class="settle__month">{{ monthLabel(month()) }}</p>
+        }
         <p class="muted small">計算「全家」與「寶寶」的開銷中，爸媽各自掏腰包的部分；共同帳戶支付的不列入。約定比例 {{ s().dadName }} {{ s().dadShareRatio }}% ： {{ s().momName }} {{ 100 - s().dadShareRatio }}%</p>
         <div class="settle__people">
           <div class="settle__person">
@@ -120,7 +144,7 @@ interface MonthBar {
             {{ s().dadName }}要給{{ s().momName }} <b>{{ -split().diff | twd }}</b>
           }
         </p>
-        <p class="muted small">共同帳戶本月支出 {{ split().sharedAccount | twd }}</p>
+        <p class="muted small">共同帳戶當月支出 {{ split().sharedAccount | twd }}</p>
       </section>
     </div>
   `,
@@ -130,34 +154,74 @@ export class ReportsPage {
   private readonly settings = inject(SettingsStore);
 
   protected readonly s = this.settings.settings;
+  protected readonly monthLabel = monthLabel;
+  protected readonly view = signal<'month' | 'year'>('month');
+  protected readonly month = signal(currentMonth());
   protected readonly year = signal(currentMonth().slice(0, 4));
   protected readonly settleMonth = signal(currentMonth());
   protected readonly showTable = signal(false);
 
-  private readonly yearTx = computed(() => this.ledger.inYear(Number(this.year())));
-  protected readonly yearSummary = computed(() => this.ledger.summarize(this.yearTx()));
+  protected readonly unit = computed(() => (this.view() === 'month' ? '本月' : '全年'));
+  protected readonly periodLabel = computed(() =>
+    this.view() === 'month' ? monthLabel(this.month()) : `${this.year()} 年`,
+  );
+
+  private readonly periodTx = computed(() =>
+    this.view() === 'month' ? this.ledger.inMonth(this.month()) : this.ledger.inYear(Number(this.year())),
+  );
+  protected readonly summary = computed(() => this.ledger.summarize(this.periodTx()));
 
   protected readonly savingRate = computed(() => {
-    const { income, balance } = this.yearSummary();
+    const { income, balance } = this.summary();
     return income ? Math.round((balance / income) * 100) : 0;
   });
 
-  protected readonly months = computed<MonthBar[]>(() =>
-    Array.from({ length: 12 }, (_, i) => {
+  protected readonly babyShare = computed(() => {
+    const { expense, babyExpense } = this.summary();
+    return expense ? Math.round((babyExpense / expense) * 100) : 0;
+  });
+
+  private readonly monthBars = computed<Bar[]>(() => {
+    const tx = this.ledger.inYear(Number(this.year()));
+    return Array.from({ length: 12 }, (_, i) => {
       const key = `${this.year()}-${String(i + 1).padStart(2, '0')}`;
-      const sum = this.ledger.summarize(this.yearTx().filter((t) => monthOf(t.date) === key));
-      return { month: i + 1, income: sum.income, expense: sum.expense, baby: sum.babyExpense };
-    }),
+      const sum = this.ledger.summarize(tx.filter((t) => monthOf(t.date) === key));
+      return {
+        key, label: `${i + 1}月`, showLabel: true, title: `${i + 1} 月`,
+        income: sum.income, expense: sum.expense, baby: sum.babyExpense,
+      };
+    });
+  });
+
+  private readonly dayBars = computed<Bar[]>(() => {
+    const month = this.month();
+    const last = Number(dayInMonth(month, 31).slice(8));
+    const tx = this.periodTx();
+    return Array.from({ length: last }, (_, i) => {
+      const key = dayInMonth(month, i + 1);
+      const sum = this.ledger.summarize(tx.filter((t) => t.date === key));
+      const d = i + 1;
+      return {
+        key, label: String(d), showLabel: d === 1 || d % 5 === 0, title: `${Number(month.slice(5))}/${d}`,
+        income: sum.income, expense: sum.expense, baby: sum.babyExpense,
+      };
+    });
+  });
+
+  protected readonly bars = computed(() => (this.view() === 'month' ? this.dayBars() : this.monthBars()));
+  /** 月檢視的表格只列有紀錄的日子 */
+  protected readonly tableRows = computed(() =>
+    this.view() === 'month' ? this.dayBars().filter((d) => d.income || d.expense) : this.monthBars(),
   );
 
   protected readonly babyAvg = computed(() => {
-    const active = this.months().filter((m) => m.income || m.expense);
-    return active.length ? this.yearSummary().babyExpense / active.length : 0;
+    const active = this.monthBars().filter((m) => m.income || m.expense);
+    return active.length ? this.summary().babyExpense / active.length : 0;
   });
 
   /** 取一個好讀的刻度上限：1/2/5 × 10^n */
   protected readonly scaleMax = computed(() => {
-    const max = Math.max(...this.months().flatMap((m) => [m.income, m.expense]), 1);
+    const max = Math.max(...this.bars().flatMap((m) => [m.income, m.expense]), 1);
     const pow = 10 ** Math.floor(Math.log10(max));
     const step = [1, 2, 5, 10].find((f) => f * pow >= max) ?? 10;
     return step * pow;
@@ -165,7 +229,7 @@ export class ReportsPage {
   protected readonly ticks = computed(() => [0, 0.5, 1].map((f) => this.scaleMax() * f));
 
   protected readonly catRows = computed(() =>
-    this.yearSummary().expenseByCategory.map((c) => ({
+    this.summary().expenseByCategory.map((c) => ({
       icon: c.category.icon,
       label: c.category.name,
       amount: c.amount,
@@ -174,7 +238,7 @@ export class ReportsPage {
 
   protected readonly split = computed(() => {
     const list = this.ledger
-      .inMonth(this.settleMonth())
+      .inMonth(this.view() === 'month' ? this.month() : this.settleMonth())
       .filter((t) => t.type === 'expense' && (t.beneficiary === 'family' || t.beneficiary === 'baby'));
     const dadPaid = list.filter((t) => t.payer === 'dad').reduce((s, t) => s + t.amount, 0);
     const momPaid = list.filter((t) => t.payer === 'mom').reduce((s, t) => s + t.amount, 0);

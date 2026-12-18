@@ -1,5 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { syncedList } from '../sync/synced-state';
+import { syncedList, syncedValue } from '../sync/synced-state';
 import { LedgerStore } from './ledger.store';
 import { SettingsStore } from './settings.store';
 import { DAYCARE_CATEGORY_ID, SUBSIDY_CATEGORY_ID } from '../data/categories';
@@ -10,6 +10,9 @@ import {
   ChildcareBillDraft,
   Subsidy,
   SubsidyDraft,
+  SubsidyKind,
+  SubsidyKindDef,
+  SUBSIDY_KINDS,
 } from '../models/childcare';
 import { PayerId } from '../models/family';
 import { dayInMonth, todayStr, uid } from '../utils/date';
@@ -36,6 +39,10 @@ export class ChildcareStore {
 
   private readonly billState = syncedList<ChildcareBill>('childcare-bills');
   private readonly subsidyState = syncedList<Subsidy>('subsidies');
+  private readonly kindState = syncedValue<SubsidyKindDef[]>('subsidy-kinds', SUBSIDY_KINDS);
+
+  /** 補助類型（內建＋自訂，可改名） */
+  readonly subsidyKinds = computed(() => this.kindState());
 
   readonly bills = computed(() =>
     [...this.billState()].sort((a, b) => b.month.localeCompare(a.month)),
@@ -152,6 +159,39 @@ export class ChildcareStore {
   }
 
   // ───────── 補助津貼 ─────────
+
+  kindMeta(id: SubsidyKind): SubsidyKindDef {
+    return (
+      this.kindState().find((k) => k.id === id) ??
+      SUBSIDY_KINDS.find((k) => k.id === id) ??
+      SUBSIDY_KINDS[SUBSIDY_KINDS.length - 1]
+    );
+  }
+
+  addKind(label: string): SubsidyKindDef {
+    const kind: SubsidyKindDef = { id: `custom-${uid()}`, label: label.trim(), icon: '✨', hint: '' };
+    this.kindState.update((list) => [...list, kind]);
+    return kind;
+  }
+
+  /** 類型改名時，原本用舊名稱的補助也一起改名 */
+  renameKind(id: SubsidyKind, label: string): void {
+    const next = label.trim();
+    const prev = this.kindMeta(id).label;
+    if (!next || next === prev) return;
+    const list = this.kindState().some((k) => k.id === id) ? this.kindState() : [...this.kindState(), this.kindMeta(id)];
+    this.kindState.set(list.map((k) => (k.id === id ? { ...k, label: next } : k)));
+    this.subsidyState.update((subs) => subs.map((s) => (s.kind === id && s.title === prev ? { ...s, title: next } : s)));
+  }
+
+  /** 只有自訂、且沒有補助在用的類型可以刪 */
+  canRemoveKind(id: SubsidyKind): boolean {
+    return id.startsWith('custom-') && !this.subsidyState().some((s) => s.kind === id);
+  }
+
+  removeKind(id: SubsidyKind): void {
+    if (this.canRemoveKind(id)) this.kindState.update((list) => list.filter((k) => k.id !== id));
+  }
 
   saveSubsidy(draft: SubsidyDraft, id?: string): void {
     if (id) {

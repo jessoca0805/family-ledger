@@ -28,13 +28,16 @@ export interface ChildcareBill {
 
 export type ChildcareBillDraft = Omit<ChildcareBill, 'id' | 'status' | 'paidDate' | 'paidBy' | 'transactionId'>;
 
-export type SubsidyKind =
-  | 'parenting-allowance'
-  | 'childcare-subsidy'
-  | 'birth-grant'
-  | 'parental-leave'
-  | 'local-bonus'
-  | 'other';
+/** 補助類型 id：內建類型或使用者自訂（custom-xxx） */
+export type SubsidyKind = string;
+
+export interface SubsidyKindDef {
+  id: SubsidyKind;
+  label: string;
+  icon: string;
+  /** 說明文字，自訂類型為空字串 */
+  hint: string;
+}
 
 export type SubsidyStatus = 'planned' | 'applied' | 'approved' | 'received';
 
@@ -71,7 +74,7 @@ export const SUBSIDY_STATUS_STEPS: { id: SubsidyStatus; label: string }[] = [
   { id: 'received', label: '已入帳' },
 ];
 
-export const SUBSIDY_KINDS: { id: SubsidyKind; label: string; icon: string; hint: string }[] = [
+export const SUBSIDY_KINDS: SubsidyKindDef[] = [
   {
     id: 'parenting-allowance',
     label: '育兒津貼',

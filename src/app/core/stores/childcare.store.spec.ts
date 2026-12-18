@@ -71,4 +71,19 @@ describe('ChildcareStore', () => {
     expect(stats.subsidyReceived).toBe(5000);
     expect(stats.subsidyPending).toBe(5000);
   });
+
+  it("adds and renames subsidy kinds, renaming matching subsidies", () => {
+    const custom = store.addKind("台北加碼");
+    expect(store.subsidyKinds().some((k) => k.id === custom.id && k.label === "台北加碼")).toBe(true);
+    store.saveSubsidy({ kind: custom.id, title: "台北加碼", period: "2026-12", startDate: "2026-12-01", amount: 2000, status: "planned", note: "" });
+    expect(store.canRemoveKind(custom.id)).toBe(false);
+
+    store.renameKind(custom.id, "台北育兒加碼");
+    expect(store.kindMeta(custom.id).label).toBe("台北育兒加碼");
+    expect(store.subsidies()[0].title).toBe("台北育兒加碼");
+
+    store.renameKind("birth-grant", "生育津貼");
+    expect(store.kindMeta("birth-grant").label).toBe("生育津貼");
+    expect(store.canRemoveKind("birth-grant")).toBe(false);
+  });
 });

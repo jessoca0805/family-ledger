@@ -6,12 +6,12 @@ import { currentMonth, monthLabel, shiftMonth } from '../../core/utils/date';
   selector: 'app-period-switcher',
   template: `
     <div class="period-switcher">
-      <button type="button" class="icon-btn" (click)="step(-1)" aria-label="上一期">‹</button>
-      <span class="period-label">{{ label() }}</span>
-      <button type="button" class="icon-btn" (click)="step(1)" aria-label="下一期">›</button>
       @if (!isCurrent()) {
-        <button type="button" class="chip chip--small" (click)="reset()">回到現在</button>
+        <button type="button" class="period-reset" (click)="reset()">回到現在</button>
       }
+      <button type="button" class="icon-btn" (click)="step(-1)" aria-label="上一期">‹</button>
+      <span class="period-label" [class.period-label--year]="mode() === 'year'">{{ label() }}</span>
+      <button type="button" class="icon-btn" (click)="step(1)" aria-label="下一期">›</button>
     </div>
   `,
 })

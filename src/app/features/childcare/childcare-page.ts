@@ -8,7 +8,6 @@ import {
   ChildcareBill,
   Subsidy,
   SUBSIDY_STATUS_STEPS,
-  subsidyKindMeta,
 } from '../../core/models/childcare';
 import { DAYCARE_TYPE_LABEL, PayerId } from '../../core/models/family';
 import { babyAgeText, currentMonth, todayStr } from '../../core/utils/date';
@@ -241,7 +240,7 @@ export class ChildcarePage {
   }
 
   protected kindIcon(sub: Subsidy): string {
-    return subsidyKindMeta(sub.kind).icon;
+    return this.store.kindMeta(sub.kind).icon;
   }
 
   protected stepIndex(sub: Subsidy): number {

@@ -274,7 +274,15 @@ b, strong { font-weight: 400; }
 
 /* ── Period switcher ─────────────────────── */
 .period-switcher { display: flex; align-items: center; gap: 0.4rem; }
-.period-label { min-width: 7.5rem; text-align: center; }
+.period-label { min-width: 7.5rem; text-align: center; font-size: 1rem; }
+.period-label--year { min-width: 4.5rem; }
+/* 「回到現在」放在箭頭左邊，高度、字級與箭頭按鈕一致，出現時不會推動箭頭 */
+.period-reset {
+  height: 2.1rem; padding: 0 0.7rem; flex: none;
+  border-radius: 10px; border: 2px dashed var(--wood); background: transparent;
+  font: inherit; font-size: 0.9rem; color: var(--ink); cursor: pointer;
+}
+.period-reset:hover { background: var(--peach); }
 
 /* ── Forms ───────────────────────────────── */
 .form { display: flex; flex-direction: column; gap: 0.9rem; }
@@ -539,4 +547,26 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 @media (max-width: 760px) {
   .import-preview li { grid-template-columns: 2.8rem 1fr auto; }
   .import-preview__src { display: none; }
+}
+
+/* ── 補助類型：新增／改名 ── */
+.cat-chip--add { border-style: dashed; color: var(--ink-soft); }
+.kind-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.kind-edit input { flex: 1 1 12rem; min-width: 0; }
+.kind-name { display: flex; align-items: center; gap: 0.5rem; }
+.kind-name input { flex: 1; min-width: 0; }
+.kind-name input[readonly] { background: var(--bg); color: var(--ink-soft); cursor: default; }
+
+/* 報表：月／年切換 */
+.report-view { width: 6rem; padding: 3px; border-radius: 12px; }
+.report-view button { height: calc(2.1rem - 6px); padding: 0 0.4rem; font: inherit; font-size: 0.95rem; line-height: 1; border-radius: 9px; }
+.settle__month { margin: 0; font-size: 1.05rem; }
+.colchart--dense .colchart__bars { gap: 1px; }
+.colchart--dense .bar { width: 40%; border-radius: 2px 2px 0 0; }
+/* 手機：年／月切換放到「報表」標題同一行，期間切換自成一行 */
+@media (max-width: 759px) {
+  .reports-head .page-head__actions { display: contents; }
+  .reports-head h1 { flex: 1; }
+  .reports-head .report-view { order: 1; }
+  .reports-head app-period-switcher { order: 2; flex-basis: 100%; }
 }
