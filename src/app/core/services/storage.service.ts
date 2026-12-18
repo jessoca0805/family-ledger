@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { Injectable } from '@angular/core';
 
 const PREFIX = 'family-ledger:v1:';
 
@@ -46,12 +46,4 @@ export class StorageService {
     }
     keys.forEach((k) => localStorage.removeItem(k));
   }
-}
-
-/** 會自動寫回 localStorage 的 signal（需在 injection context 中呼叫） */
-export function persistedSignal<T>(key: string, fallback: T): WritableSignal<T> {
-  const storage = inject(StorageService);
-  const state = signal<T>(storage.load(key, fallback));
-  effect(() => storage.save(key, state()));
-  return state;
 }

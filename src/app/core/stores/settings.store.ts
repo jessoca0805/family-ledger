@@ -1,5 +1,5 @@
 import { computed, Injectable } from '@angular/core';
-import { persistedSignal } from '../services/storage.service';
+import { syncedValue } from '../sync/synced-state';
 import { BeneficiaryId, FamilySettings, PayerId } from '../models/family';
 
 export const DEFAULT_LEDGER_NAME = '小家庭家計簿';
@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: FamilySettings = {
 
 @Injectable({ providedIn: 'root' })
 export class SettingsStore {
-  private readonly state = persistedSignal<FamilySettings>('settings', DEFAULT_SETTINGS);
+  private readonly state = syncedValue<FamilySettings>('settings', DEFAULT_SETTINGS);
 
   readonly settings = computed<FamilySettings>(() => {
     const s = this.state();

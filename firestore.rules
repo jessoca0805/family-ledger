@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// 小家庭家計簿：只有爸媽兩個 Google 帳號能讀寫這本帳。
+// 把下面兩個 email 換成你們自己的，再貼到 Firebase 主控台 → Firestore → 規則 → 發布。
+// （這個檔案留在 repo 裡只是範本，不用把真正的 email commit 上去。）
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'dad@example.com',
+          'mom@example.com'
+        ];
+    }
+
+    match /households/family/{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}

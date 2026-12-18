@@ -1,5 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
-import { persistedSignal } from '../services/storage.service';
+import { syncedList } from '../sync/synced-state';
 import { LedgerStore } from './ledger.store';
 import { SettingsStore } from './settings.store';
 import { DAYCARE_CATEGORY_ID, SUBSIDY_CATEGORY_ID } from '../data/categories';
@@ -34,8 +34,8 @@ export class ChildcareStore {
   private readonly ledger = inject(LedgerStore);
   private readonly settingsStore = inject(SettingsStore);
 
-  private readonly billState = persistedSignal<ChildcareBill[]>('childcare-bills', []);
-  private readonly subsidyState = persistedSignal<Subsidy[]>('subsidies', []);
+  private readonly billState = syncedList<ChildcareBill>('childcare-bills');
+  private readonly subsidyState = syncedList<Subsidy>('subsidies');
 
   readonly bills = computed(() =>
     [...this.billState()].sort((a, b) => b.month.localeCompare(a.month)),

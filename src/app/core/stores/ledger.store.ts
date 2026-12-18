@@ -1,5 +1,5 @@
 import { computed, Injectable } from '@angular/core';
-import { persistedSignal } from '../services/storage.service';
+import { syncedList } from '../sync/synced-state';
 import { CATEGORIES, categoryById, isBabyCategory } from '../data/categories';
 import { LedgerSummary, Transaction, TransactionDraft } from '../models/ledger';
 import { monthOf, uid } from '../utils/date';
@@ -7,7 +7,7 @@ import { monthOf, uid } from '../utils/date';
 /** 家庭帳本：所有收支的單一來源（托育模組繳費／補助入帳也會寫進來） */
 @Injectable({ providedIn: 'root' })
 export class LedgerStore {
-  private readonly state = persistedSignal<Transaction[]>('transactions', []);
+  private readonly state = syncedList<Transaction>('transactions');
 
   readonly categories = CATEGORIES;
 

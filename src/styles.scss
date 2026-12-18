@@ -272,6 +272,16 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .calc div { display: flex; justify-content: space-between; }
 .calc__total { border-top: 2px dotted var(--wood); padding-top: 0.3rem; margin-top: 0.2rem; font-size: 1.1rem; }
 
+.brand__sync { margin-left: 0.25rem; font-size: 0.8rem; }
+
+.sync-card .card__head { flex-wrap: wrap; }
+.sync-badge { background: var(--lavender); }
+.sync-badge--synced { background: var(--mint); }
+.sync-badge--offline, .sync-badge--connecting, .sync-badge--signed-out { background: var(--butter); }
+.sync-badge--denied, .sync-badge--error { background: var(--pink); }
+.sync-user { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.4rem; }
+.sync-user img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--wood); }
+
 .ledger-id { display: flex; align-items: center; gap: 1.2rem; }
 .ledger-id__photo {
   width: 96px; height: 96px; flex: none; display: grid; place-items: center;

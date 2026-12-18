@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { DEFAULT_LEDGER_NAME, SettingsStore } from '../../core/stores/settings.store';
 import { toSquareThumbnail } from '../../core/utils/image';
 import { StorageService } from '../../core/services/storage.service';
+import { SyncService } from '../../core/sync/sync.service';
 import { UiService } from '../../core/services/ui.service';
 import { buildSampleData } from '../../core/data/sample-data';
 import { DAYCARE_TYPE_LABEL, DaycareType, FamilySettings } from '../../core/models/family';
@@ -16,6 +17,42 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
   imports: [FormsModule, Mascot, TwdPipe],
   template: `
     <header class="page-head"><h1>設定</h1></header>
+
+    <section class="card sync-card">
+      <header class="card__head">
+        <h3>☁️ 爸媽手機自動同步</h3>
+        <span class="badge" [class]="'badge sync-badge sync-badge--' + sync.status()">{{ statusLabel() }}</span>
+      </header>
+      @switch (sync.status()) {
+        @case ('local') {
+          <p class="muted small">還沒設定雲端，資料只存在這台裝置。要讓爸媽手機自動同步，需要先建立 Firebase 專案，步驟寫在 README 的「爸媽手機自動同步」。</p>
+        }
+        @case ('signed-out') {
+          <p class="small">用 Google 帳號登入後，這支手機會和另一半的手機共用同一本帳，任何一邊記帳，另一邊幾秒內就會出現。</p>
+          <p class="hint">登入後會改用雲端上的帳本；這支手機原本的資料會先自動另存一份備份。</p>
+          <div class="toolbar"><button type="button" class="btn btn--primary" (click)="sync.signIn()">用 Google 登入並開始同步</button></div>
+        }
+        @default {
+          @if (sync.user(); as u) {
+            <div class="sync-user">
+              @if (u.photo) { <img [src]="u.photo" alt="" referrerpolicy="no-referrer" /> }
+              <div>@if (u.name) { <b>{{ u.name }}</b><br /> }<small class="muted">{{ u.email }}</small></div>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn--ghost btn--small" (click)="signOut()">登出</button>
+            </div>
+          }
+          @if (sync.status() === 'offline') {
+            <p class="hint">目前離線，照常記帳就好，連上網路後會自動上傳。</p>
+          }
+          @if (sync.error()) {
+            <p class="form-error">{{ sync.error() }}</p>
+            @if (sync.status() === 'denied') {
+              <p class="hint">請確認這個 Google 帳號已經加進 Firebase 的安全規則允許名單（README 第 4 步）。</p>
+            }
+          }
+        }
+      }
+    </section>
 
     <form class="form" (ngSubmit)="save()">
       <section class="card">
@@ -121,7 +158,11 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 
     <section class="card">
       <header class="card__head"><h3>💾 資料管理</h3></header>
-      <p class="muted small">資料只存在這台裝置的瀏覽器中。換手機或清除瀏覽器前，記得先匯出備份；爸媽兩人可用匯出／匯入交換資料。</p>
+      @if (sync.shared()) {
+        <p class="muted small">資料已同步到雲端，爸媽的手機看到的是同一本帳。匯入、載入範例、清除全部都會讓兩支手機一起改變，動手前建議先匯出備份。</p>
+      } @else {
+        <p class="muted small">資料只存在這台裝置的瀏覽器中。換手機或清除瀏覽器前，記得先匯出備份。</p>
+      }
       <div class="toolbar">
         <button type="button" class="btn btn--ghost" (click)="exportData()">⬇️ 匯出備份</button>
         <label class="btn btn--ghost">⬆️ 匯入備份
@@ -136,6 +177,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 export class SettingsPage implements OnInit {
   private readonly store = inject(SettingsStore);
   private readonly storage = inject(StorageService);
+  protected readonly sync = inject(SyncService);
   private readonly ui = inject(UiService);
 
   protected readonly types = (Object.keys(DAYCARE_TYPE_LABEL) as DaycareType[]).map((id) => ({
@@ -228,23 +270,48 @@ export class SettingsPage implements OnInit {
       if (typeof data !== 'object' || !data || !('transactions' in data || 'settings' in data)) {
         throw new Error('格式不符');
       }
-      if (!confirm('匯入會覆蓋目前所有資料，確定嗎？')) return;
-      this.storage.restore(data);
-      location.reload();
+      if (!confirm(`匯入會覆蓋目前所有資料${this.bothPhones()}，確定嗎？`)) return;
+      this.replaceAll(data, '已匯入備份 📦');
     } catch {
       this.ui.notify('檔案格式不正確 😢');
     }
   }
 
   protected loadSample(): void {
-    if (!confirm('載入範例資料會覆蓋目前所有資料，確定嗎？')) return;
-    this.storage.restore(buildSampleData());
-    location.reload();
+    if (!confirm(`載入範例資料會覆蓋目前所有資料${this.bothPhones()}，確定嗎？`)) return;
+    this.replaceAll(buildSampleData(), '已載入範例資料 🧸');
   }
 
   protected clearAll(): void {
-    if (!confirm('真的要清除所有資料嗎？建議先匯出備份。')) return;
-    this.storage.clear();
-    location.reload();
+    if (!confirm(`真的要清除所有資料嗎${this.bothPhones()}？建議先匯出備份。`)) return;
+    this.replaceAll({}, '已清除所有資料');
+  }
+
+  protected async signOut(): Promise<void> {
+    if (!confirm('登出後這支手機就不會再同步，確定嗎？（帳本會留一份在這支手機上）')) return;
+    await this.sync.signOut();
+  }
+
+  protected statusLabel(): string {
+    return {
+      local: '只存在這台',
+      'signed-out': '尚未登入',
+      connecting: '連線中…',
+      synced: '已同步',
+      offline: '離線中',
+      denied: '沒有權限',
+      error: '同步出錯',
+    }[this.sync.status()];
+  }
+
+  private bothPhones(): string {
+    return this.sync.shared() ? '（爸媽兩支手機都會一起改）' : '';
+  }
+
+  /** 整本帳換掉；同步中會連雲端一起換，所以不用重新整理頁面 */
+  private replaceAll(data: Record<string, unknown>, message: string): void {
+    this.sync.replaceAll(data);
+    this.ngOnInit(); // 表單改用新的設定
+    this.ui.notify(message);
   }
 }
