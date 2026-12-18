@@ -11,10 +11,11 @@ import { Mascot } from '../../shared/components/mascot';
 import { HBarList } from '../../shared/components/hbar-list';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { TxRow } from '../transactions/tx-row';
+import { MonthCalendar } from './month-calendar';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, PeriodSwitcher, Mascot, HBarList, TwdPipe, TxRow],
+  imports: [RouterLink, PeriodSwitcher, Mascot, HBarList, TwdPipe, TxRow, MonthCalendar],
   template: `
     <section class="hero card">
       <div class="hero__family">
@@ -53,6 +54,8 @@ import { TxRow } from '../transactions/tx-row';
         <span class="stat__note">佔支出 {{ babyShare() }}%</span>
       </article>
     </section>
+
+    <app-month-calendar [month]="month()" />
 
     <section class="card todo-card">
       <header class="card__head">

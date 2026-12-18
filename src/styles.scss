@@ -171,6 +171,34 @@ b, strong { font-weight: 400; }
 .stat b { font-size: 1.4rem; letter-spacing: 0.01em; }
 .stat__note { font-size: 0.78rem; color: var(--ink-soft); }
 
+/* ---- 首頁日曆 ---- */
+.calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+.calendar__wd { text-align: center; font-size: 0.8rem; color: var(--ink-soft); padding-bottom: 0.15rem; }
+.calendar__wd:first-child, .calendar__wd:nth-child(7) { color: var(--pink-deep); }
+.calendar__day {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.05rem;
+  min-height: 3.6rem; padding: 0.3rem 0.1rem; border: 1.5px solid transparent; border-radius: 10px;
+  background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; min-width: 0;
+}
+.calendar__day:hover { border-color: var(--line); }
+.calendar__day:focus-visible { outline: 2px solid var(--leaf-deep); outline-offset: 1px; }
+.calendar__day.has-tx { background: var(--peach); }
+.calendar__day.is-today { border-color: var(--leaf-deep); }
+.calendar__day.is-today .calendar__num { background: var(--leaf-deep); color: #fff; }
+.calendar__day.is-selected { border-color: var(--wood-dark); box-shadow: 0 2px 0 var(--shadow); background: var(--honey); }
+.calendar__num { font-size: 0.9rem; line-height: 1.5rem; min-width: 1.5rem; border-radius: 999px; }
+.calendar__exp { font-size: 0.72rem; color: var(--wood-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.calendar__dots { display: flex; gap: 3px; min-height: 7px; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; }
+.dot--income { background: var(--leaf-deep); }
+.dot--due { background: var(--pink-deep); }
+.calendar__legend { display: flex; gap: 1rem; font-size: 0.8rem; margin: 0.6rem 0 0; }
+.calendar__legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.calendar__detail { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 2px dashed var(--line); }
+.calendar__detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-bottom: 0.4rem; }
+.calendar__detail-head .btn { margin-left: auto; }
+.calendar__due { margin: 0.3rem 0; }
+
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 
 .summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 0.8rem; }
@@ -480,6 +508,9 @@ input[type='range'] { accent-color: var(--leaf-deep); }
   .content { padding: 1rem 0.85rem 8rem; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .two-col, .field-row, .member-grid { grid-template-columns: 1fr; }
+  .calendar__grid { gap: 0.2rem; }
+  .calendar__day { min-height: 3.2rem; padding: 0.2rem 0; }
+  .calendar__exp { font-size: 0.66rem; }
   .filters__row { grid-template-columns: 1fr; }
   .hero::after { display: none; }
   .colchart { padding-left: 2.2rem; }

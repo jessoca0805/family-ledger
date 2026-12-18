@@ -1,6 +1,5 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { Modal } from '../../shared/components/modal';
-import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { UiService } from '../../core/services/ui.service';
 import {
@@ -11,11 +10,11 @@ import {
   SubsidyStatus,
   subsidyKindMeta,
 } from '../../core/models/childcare';
-import { currentMonth, todayStr } from '../../core/utils/date';
+import { monthOf, todayStr } from '../../core/utils/date';
 
 @Component({
   selector: 'app-subsidy-form',
-  imports: [Modal, TwdPipe],
+  imports: [Modal],
   template: `
     <app-modal [title]="subsidy() ? '編輯補助' : '新增補助／津貼'" (closed)="closed.emit()">
       <div class="form">
@@ -38,24 +37,14 @@ import { currentMonth, todayStr } from '../../core/utils/date';
 
         <div class="field-row">
           <label class="field">
-            <span>{{ subsidy() ? '所屬月份' : '起始月份' }}</span>
-            <input type="month" [value]="period()" (input)="period.set(val($event))" />
+            <span>起始日期</span>
+            <input type="date" [value]="startDate()" (input)="startDate.set(val($event))" />
           </label>
           <label class="field">
-            <span>每期金額</span>
+            <span>金額</span>
             <input type="number" min="0" inputmode="numeric" [value]="amount() ?? ''" (input)="amount.set(+val($event))" />
           </label>
         </div>
-
-        @if (!subsidy()) {
-          <label class="field">
-            <span>連續建立幾個月 <small class="hint">（按月發放的津貼可一次建好）</small></span>
-            <input type="number" min="1" max="24" [value]="repeat()" (input)="repeat.set(+val($event))" />
-          </label>
-          @if (repeat() > 1) {
-            <p class="hint">將建立 {{ repeat() }} 筆，共 {{ (amount() || 0) * repeat() | twd }}</p>
-          }
-        }
 
         @if (subsidy()?.status !== 'received') {
           <fieldset class="field">
@@ -102,9 +91,8 @@ export class SubsidyForm implements OnInit {
 
   protected readonly kind = signal<SubsidyKind>('parenting-allowance');
   protected readonly title = signal('育兒津貼');
-  protected readonly period = signal(currentMonth());
+  protected readonly startDate = signal(todayStr());
   protected readonly amount = signal<number | null>(null);
-  protected readonly repeat = signal(1);
   protected readonly status = signal<SubsidyStatus>('planned');
   protected readonly appliedDate = signal(todayStr());
   protected readonly note = signal('');
@@ -117,7 +105,7 @@ export class SubsidyForm implements OnInit {
     if (!s) return;
     this.kind.set(s.kind);
     this.title.set(s.title);
-    this.period.set(s.period);
+    this.startDate.set(s.startDate ?? `${s.period}-01`);
     this.amount.set(s.amount);
     this.status.set(s.status);
     this.appliedDate.set(s.appliedDate ?? todayStr());
@@ -137,20 +125,20 @@ export class SubsidyForm implements OnInit {
   protected save(): void {
     const amount = Number(this.amount());
     if (!amount || amount <= 0) return this.error.set('請輸入補助金額');
-    if (!this.period()) return this.error.set('請選擇月份');
+    if (!this.startDate()) return this.error.set('請選擇起始日期');
     const existing = this.subsidy();
     this.store.saveSubsidy(
       {
         kind: this.kind(),
         title: this.title().trim() || this.meta().label,
-        period: this.period(),
+        period: monthOf(this.startDate()),
+        startDate: this.startDate(),
         amount,
         status: existing?.status === 'received' ? 'received' : this.status(),
         appliedDate: this.status() === 'planned' ? undefined : this.appliedDate(),
         note: this.note().trim(),
       },
       existing?.id,
-      this.repeat(),
     );
     this.ui.notify(existing ? '補助已更新 ✨' : '補助已加入追蹤 🎁');
     this.closed.emit();

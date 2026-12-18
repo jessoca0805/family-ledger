@@ -12,7 +12,7 @@ import {
   SubsidyDraft,
 } from '../models/childcare';
 import { PayerId } from '../models/family';
-import { dayInMonth, shiftMonth, todayStr, uid } from '../utils/date';
+import { dayInMonth, todayStr, uid } from '../utils/date';
 
 export interface ChildcareYearStats {
   gross: number;
@@ -153,8 +153,7 @@ export class ChildcareStore {
 
   // ───────── 補助津貼 ─────────
 
-  /** 新增時可一次建立連續 repeatMonths 個月（例如每月的育兒津貼） */
-  saveSubsidy(draft: SubsidyDraft, id?: string, repeatMonths = 1): void {
+  saveSubsidy(draft: SubsidyDraft, id?: string): void {
     if (id) {
       this.subsidyState.update((list) => list.map((s) => (s.id === id ? { ...s, ...draft } : s)));
       const sub = this.subsidyState().find((s) => s.id === id);
@@ -163,14 +162,12 @@ export class ChildcareStore {
       }
       return;
     }
-    const count = Math.max(1, Math.min(24, Math.floor(repeatMonths)));
-    const created: Subsidy[] = Array.from({ length: count }, (_, i) => ({
+    const created: Subsidy = {
       ...draft,
       status: draft.status === 'received' ? 'approved' : draft.status,
       id: uid(),
-      period: shiftMonth(draft.period, i),
-    }));
-    this.subsidyState.update((list) => [...list, ...created]);
+    };
+    this.subsidyState.update((list) => [...list, created]);
   }
 
   setSubsidyStatus(id: string, status: Exclude<Subsidy['status'], 'received'>): void {

@@ -135,7 +135,7 @@ interface SettleDialog {
               <span class="tx-row__icon tone-mint">{{ kindIcon(sub) }}</span>
               <div>
                 <h3>{{ sub.title }}</h3>
-                <span class="muted">{{ monthNo(sub.period) }} 月份</span>
+                <span class="muted">{{ sub.startDate ? sub.startDate.replaceAll('-', '/') + ' 起' : monthNo(sub.period) + ' 月份' }}</span>
               </div>
             </div>
             <b class="subsidy__amount">{{ sub.amount | twd }}</b>

@@ -43,8 +43,10 @@ export interface Subsidy {
   id: string;
   kind: SubsidyKind;
   title: string;
-  /** YYYY-MM：補助所屬月份 */
+  /** YYYY-MM：補助所屬月份（有 startDate 時由它推得） */
   period: string;
+  /** YYYY-MM-DD：起始日期（舊資料可能沒有） */
+  startDate?: string;
   amount: number;
   status: SubsidyStatus;
   appliedDate?: string;

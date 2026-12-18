@@ -52,14 +52,14 @@ describe('ChildcareStore', () => {
     expect(store.bills()[0].status).toBe('unpaid');
   });
 
-  it('receiving a subsidy creates income; repeat creates consecutive months', () => {
+  it('receiving a subsidy creates income', () => {
     store.saveSubsidy(
-      { kind: 'parenting-allowance', title: '育兒津貼', period: '2026-11', amount: 5000, status: 'approved', note: '' },
-      undefined,
-      3,
+      { kind: 'parenting-allowance', title: '育兒津貼', period: '2026-11', startDate: '2026-11-15', amount: 5000, status: 'approved', note: '' },
     );
-    const periods = store.subsidies().map((s) => s.period).sort();
-    expect(periods).toEqual(['2026-11', '2026-12', '2027-01']);
+    store.saveSubsidy(
+      { kind: 'parenting-allowance', title: '育兒津貼', period: '2026-12', startDate: '2026-12-15', amount: 5000, status: 'approved', note: '' },
+    );
+    expect(store.subsidies().length).toBe(2);
 
     const first = store.subsidies().find((s) => s.period === '2026-11')!;
     store.receiveSubsidy(first.id, '2026-11-25', 'mom');
