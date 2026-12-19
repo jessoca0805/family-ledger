@@ -1,7 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { LedgerStore } from '../../core/stores/ledger.store';
-import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService } from '../../core/services/ui.service';
 import { Book, Transaction } from '../../core/models/ledger';
 import { categoryById } from '../../core/data/categories';
@@ -13,11 +11,9 @@ import { TxRow } from './tx-row';
 import { CsvImport } from './csv-import';
 import { BookEditor } from './book-editor';
 
-type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
-
 @Component({
   selector: 'app-transactions-page',
-  imports: [FormsModule, PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
+  imports: [PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
   template: `
     <header class="page-head">
       <h1>記帳本</h1>
@@ -41,22 +37,23 @@ type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
           [style.--book-color]="b.color" (click)="selectBook(b.id)" (contextmenu)="$event.preventDefault(); editBook(b)"
           (pointerdown)="pressStart(b)" (pointerup)="pressEnd()" (pointerleave)="pressEnd()" (pointercancel)="pressEnd()">
           {{ b.icon }} {{ b.name }}
-          @if (book() === b.id) {
-            <span class="book-tab__edit" role="button" tabindex="0" [attr.aria-label]="'編輯帳本 ' + b.name"
-              (click)="$event.stopPropagation(); editBook(b)" (keydown.enter)="$event.stopPropagation(); editBook(b)">✏️</span>
-          }
+          <span class="book-tab__edit" role="button" [class.book-tab__edit--off]="book() !== b.id"
+            [attr.tabindex]="book() === b.id ? 0 : -1" [attr.aria-hidden]="book() !== b.id" [attr.aria-label]="'編輯帳本 ' + b.name"
+            (click)="$event.stopPropagation(); editBook(b)" (keydown.enter)="$event.stopPropagation(); editBook(b)">✏️</span>
         </button>
       }
       <button type="button" class="book-tab book-tab--add" (click)="bookEdit.set({})" aria-label="新增帳本">＋<span class="book-tab__label"> 新增帳本</span></button>
     </nav>
 
     <div class="book-sheet">
-    <section class="card summary-strip" [class.summary-strip--books]="book() === 'all' && bookSplit().length > 1">
+    <div class="book-side">
+    <section class="card summary-strip summary-strip--books">
       <div><small>收入</small><b class="income">{{ summary().income | twd }}</b></div>
       <div><small>支出</small><b class="expense">{{ summary().expense | twd }}</b></div>
       <div><small>結餘</small><b>{{ summary().balance | twd: true }}</b></div>
-      @if (book() === 'all' && bookSplit().length > 1) {
-        <div class="book-split" aria-label="各帳本支出">
+      @if (showBooks()) {
+        <div class="book-split book-split--inline" aria-label="各帳本支出">
+          <span class="book-split__title">各帳本</span>
           <div class="book-split__bar" aria-hidden="true">
             @for (x of bookSplit(); track x.book.id) {
               <i [style.width.%]="x.share" [style.background]="x.book.color"></i>
@@ -70,24 +67,64 @@ type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
             }
           </div>
         </div>
+      } @else {
+        <div class="book-split book-split--inline" aria-label="花在哪裡">
+          <span class="book-split__title">花在哪裡</span>
+          @if (catSplit().length) {
+            <div class="book-split__bar" aria-hidden="true">
+              @for (c of catSplit(); track c.id; let i = $index) {
+                <i [style.width.%]="c.share" [style.background]="catColors[i]"></i>
+              }
+            </div>
+            <div class="book-split__legend">
+              @for (c of catSplit(); track c.id; let i = $index) {
+                <span class="book-split__item"><i class="book-dot" [style.background]="catColors[i]"></i>{{ c.icon }} {{ c.name }} {{ c.amount | twd }}</span>
+              }
+            </div>
+          } @else {
+            <p class="muted small">這個月還沒有支出</p>
+          }
+        </div>
       }
     </section>
 
-    <section class="filters">
-      <div class="chip-row">
-        @for (f of typeFilters; track f.id) {
-          <button type="button" class="chip" [class.on]="typeFilter() === f.id" (click)="typeFilter.set(f.id)">{{ f.label }}</button>
+    @if (showBooks()) {
+      <section class="card book-breakdown" aria-label="各帳本">
+        <h3 class="book-breakdown__title">各帳本</h3>
+        <div class="book-split__bar" aria-hidden="true">
+          @for (x of bookSplit(); track x.book.id) {
+            <i [style.width.%]="x.share" [style.background]="x.book.color"></i>
+          }
+        </div>
+        @for (x of bookSplit(); track x.book.id) {
+          <button type="button" class="tx-row book-breakdown__row" (click)="selectBook(x.book.id)">
+            <span class="tx-row__icon" [style.background]="x.book.color">{{ x.book.icon }}</span>
+            <span class="tx-row__main">
+              <span class="tx-row__title">{{ x.book.name }}</span>
+              <span class="tx-row__meta">{{ x.count }} 筆</span>
+            </span>
+            <span class="amt-expense">{{ x.expense | twd }}</span>
+          </button>
         }
-      </div>
-      <div class="filters__row">
-        <select [ngModel]="payerFilter()" (ngModelChange)="payerFilter.set($event)" aria-label="付款人">
-          <option value="">所有人</option>
-          @for (p of settings.payerOptions(); track p.id) { <option [value]="p.id">{{ p.label }}</option> }
-        </select>
-        <input type="search" placeholder="搜尋備註、分類…" [ngModel]="keyword()" (ngModelChange)="keyword.set($event)" />
-      </div>
-    </section>
+      </section>
+    } @else {
+      <section class="card book-breakdown" aria-label="花在哪裡">
+        <h3 class="book-breakdown__title">花在哪裡 @if (catCount()) { <small>{{ catCount() }} 個分類</small> }</h3>
+        @for (c of catSplit(); track c.id) {
+          <div class="cat-bar">
+            <span class="cat-bar__icon" aria-hidden="true">{{ c.icon }}</span>
+            <span class="cat-bar__name">{{ c.name }}</span>
+            <span class="cat-bar__track"><i [style.width.%]="c.width"></i></span>
+            <span class="amt-expense">{{ c.amount | twd }}</span>
+          </div>
+        } @empty {
+          <p class="muted small">這個月還沒有支出</p>
+        }
+      </section>
+    }
+    </div>
 
+    <div class="book-main">
     @for (day of days(); track day.date) {
       <section class="card day-group">
         <header class="day-group__head">
@@ -103,23 +140,20 @@ type TypeFilter = 'all' | 'expense' | 'income' | 'baby';
           <p>「{{ currentBook()?.name }}」這個月還沒有帳</p>
         } @else {
           <app-mascot kind="piggy" [size]="88" label="存錢小豬" />
-          <p>這個月還沒有符合的紀錄</p>
+          <p>這個月還沒有紀錄</p>
         }
         <button type="button" class="btn btn--primary" (click)="ui.openTxEditor()">記第一筆</button>
       </div>
     }
     </div>
+    </div>
   `,
 })
 export class TransactionsPage {
   protected readonly ledger = inject(LedgerStore);
-  protected readonly settings = inject(SettingsStore);
   protected readonly ui = inject(UiService);
 
   protected readonly month = signal(currentMonth());
-  protected readonly typeFilter = signal<TypeFilter>('all');
-  protected readonly payerFilter = signal('');
-  protected readonly keyword = signal('');
   protected readonly importing = signal(false);
   protected readonly bookEdit = signal<{ book?: Book } | null>(null);
 
@@ -133,44 +167,53 @@ export class TransactionsPage {
   /** 「全部」時各帳本本月支出 */
   protected readonly bookSplit = computed(() => {
     const month = this.ledger.inMonth(this.month());
-    const rows = this.ledger.books().map((book) => ({
-      book,
-      expense: this.ledger.inBook(month, book.id).filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
-    }));
+    const rows = this.ledger.books().map((book) => {
+      const list = this.ledger.inBook(month, book.id);
+      return {
+        book,
+        count: list.length,
+        expense: list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
+      };
+    });
     const total = rows.reduce((s, r) => s + r.expense, 0) || 1;
     return rows.map((r) => ({ ...r, share: (r.expense / total) * 100 }));
+  });
+
+  /** 「全部」且有兩本以上時顯示各帳本；其他時候顯示這本帳的分類 */
+  protected readonly showBooks = computed(() => this.book() === 'all' && this.bookSplit().length > 1);
+
+  protected readonly catColors = ['#f6dfc6', '#dbe8f3', '#dcebc9', '#e6dcef', '#f3dfa6', '#f6d6cb', '#e2d8c6'];
+
+  private readonly catTotals = computed(() => {
+    const map = new Map<string, number>();
+    for (const t of this.monthTx()) if (t.type === 'expense') map.set(t.categoryId, (map.get(t.categoryId) ?? 0) + t.amount);
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  });
+  protected readonly catCount = computed(() => this.catTotals().length);
+
+  /** 本月支出分類，由大到小最多 6 個，其餘合成「其他」 */
+  protected readonly catSplit = computed(() => {
+    const all = this.catTotals();
+    const top = all.slice(0, 6).map(([id, amount]) => {
+      const c = categoryById(id);
+      return { id, name: c.name, icon: c.icon, amount };
+    });
+    const rest = all.slice(6).reduce((s, [, v]) => s + v, 0);
+    if (rest) top.push({ id: '__other', name: '其他', icon: '📦', amount: rest });
+    const total = top.reduce((s, c) => s + c.amount, 0) || 1;
+    const max = Math.max(...top.map((c) => c.amount), 1);
+    return top.map((c) => ({ ...c, share: (c.amount / total) * 100, width: Math.max((c.amount / max) * 100, 3) }));
   });
 
   private pressTimer?: ReturnType<typeof setTimeout>;
   private pressed = false;
 
-  protected readonly typeFilters: { id: TypeFilter; label: string }[] = [
-    { id: 'all', label: '全部' },
-    { id: 'expense', label: '支出' },
-    { id: 'income', label: '收入' },
-    { id: 'baby', label: '🍼 寶寶' },
-  ];
-
   private readonly monthTx = computed(() => this.ledger.inBook(this.ledger.inMonth(this.month()), this.book()));
   protected readonly summary = computed(() => this.ledger.summarize(this.monthTx()));
 
-  protected readonly filtered = computed(() => {
-    const type = this.typeFilter();
-    const payer = this.payerFilter();
-    const kw = this.keyword().trim().toLowerCase();
-    return this.monthTx().filter((tx) => {
-      const cat = categoryById(tx.categoryId);
-      if (type === 'baby' && !(cat.group === '寶寶' || tx.beneficiary === 'baby')) return false;
-      if ((type === 'expense' || type === 'income') && tx.type !== type) return false;
-      if (payer && tx.payer !== payer) return false;
-      if (kw && !`${tx.note} ${cat.name}`.toLowerCase().includes(kw)) return false;
-      return true;
-    });
-  });
-
   protected readonly days = computed(() => {
     const map = new Map<string, Transaction[]>();
-    for (const tx of this.filtered()) map.set(tx.date, [...(map.get(tx.date) ?? []), tx]);
+    for (const tx of this.monthTx()) map.set(tx.date, [...(map.get(tx.date) ?? []), tx]);
     return [...map.entries()].map(([date, items]) => ({
       date,
       items,
