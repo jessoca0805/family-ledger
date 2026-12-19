@@ -332,9 +332,11 @@ export class TransactionForm implements OnInit {
     const tx = this.state().tx;
     if (tx) {
       this.ledger.update(tx.id, draft);
+      this.ui.markSaved(tx.id, draft.date, draft.bookId);
       this.ui.notify('已更新 ✏️');
     } else {
-      this.ledger.add(draft);
+      const added = this.ledger.add(draft);
+      this.ui.markSaved(added.id, draft.date, draft.bookId);
       const multi = this.ledger.books().length > 1;
       this.ui.notify(multi ? `已記到「${this.ledger.book(draft.bookId).name}」✨` : '記好了！🐻');
     }

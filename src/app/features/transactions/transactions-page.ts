@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { UiService } from '../../core/services/ui.service';
 import { Book, Transaction } from '../../core/models/ledger';
@@ -131,7 +131,7 @@ import { BookEditor } from './book-editor';
           <span class="day-date">{{ day.date.slice(5).replace('-', '/') }}<small>（{{ weekday(day.date) }}）</small></span>
           <span class="day-total">支出 <span class="amt-expense">{{ day.expense | twd }}</span></span>
         </header>
-        @for (tx of day.items; track tx.id) { <app-tx-row [tx]="tx" [showBook]="book() === 'all'" /> }
+        @for (tx of day.items; track tx.id) { <app-tx-row [tx]="tx" [showBook]="book() === 'all'" [attr.data-tx-id]="tx.id" [class.tx-flash]="flashId() === tx.id" /> }
       </section>
     } @empty {
       <div class="empty card">
@@ -154,6 +154,27 @@ export class TransactionsPage {
   protected readonly ui = inject(UiService);
 
   protected readonly month = signal(currentMonth());
+  /** 剛存好、要閃一下提示的那筆 */
+  protected readonly flashId = signal('');
+  private flashTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // 記一筆存好後：跳到那筆的月份（和帳本），捲過去並閃一下
+    const startSeq = this.ui.saved()?.seq ?? 0;
+    effect(() => {
+      const s = this.ui.saved();
+      if (!s || s.seq <= startSeq) return;
+      untracked(() => {
+        this.month.set(s.date.slice(0, 7));
+        const current = this.book();
+        if (current !== 'all' && current !== s.bookId) this.ui.currentBook.set(s.bookId);
+        this.flashId.set(s.id);
+        clearTimeout(this.flashTimer);
+        this.flashTimer = setTimeout(() => this.flashId.set(''), 1800);
+        setTimeout(() => document.querySelector(`[data-tx-id="${s.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+      });
+    });
+  }
   protected readonly importing = signal(false);
   protected readonly bookEdit = signal<{ book?: Book } | null>(null);
 

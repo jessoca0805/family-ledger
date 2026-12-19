@@ -671,6 +671,10 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 .book-tab__edit:hover { background: rgba(255, 255, 255, 0.6); }
 .book-tab__edit--off { opacity: 0.3; pointer-events: none; filter: grayscale(1); }
 .book-breakdown__row { border-radius: 12px; }
+app-tx-row { display: block; border-radius: 12px; }
+app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
+@keyframes tx-flash { 0%, 35% { background: rgba(243, 223, 166, 0.85); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { app-tx-row.tx-flash { animation: none; background: rgba(243, 223, 166, 0.6); } }
 .book-tab--add { border-style: dashed; color: var(--ink-soft); background: transparent; }
 .book-sheet {
   border-top: 2px solid var(--wood); padding-top: 0.9rem; margin-top: calc(-1rem - 2px);

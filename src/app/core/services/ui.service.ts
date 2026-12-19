@@ -18,6 +18,8 @@ export class UiService {
   readonly currentBook = signal<string>(this.storage.load('ui-current-book', 'all'));
   /** 上次記帳用的帳本，在「全部」記一筆時預先選好 */
   readonly lastBook = signal<string>(this.storage.load('ui-last-book', ''));
+  /** 最近一次存好的帳（seq 每次加一），讓頁面跳到那筆所在的月份與帳本 */
+  readonly saved = signal<{ seq: number; id: string; date: string; bookId: string } | null>(null);
   readonly toast = signal<string>('');
   private toastTimer?: ReturnType<typeof setTimeout>;
 
@@ -32,6 +34,10 @@ export class UiService {
 
   closeTxEditor(): void {
     this.txEditor.set(null);
+  }
+
+  markSaved(id: string, date: string, bookId: string): void {
+    this.saved.set({ seq: (this.saved()?.seq ?? 0) + 1, id, date, bookId });
   }
 
   notify(message: string): void {

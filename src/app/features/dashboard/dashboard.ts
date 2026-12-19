@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { ChildcareStore } from '../../core/stores/childcare.store';
@@ -112,6 +112,15 @@ export class Dashboard {
 
   protected readonly s = this.settingsStore.settings;
   protected readonly month = signal(currentMonth());
+
+  constructor() {
+    // 記一筆存好後，跳到那筆的月份
+    const startSeq = this.ui.saved()?.seq ?? 0;
+    effect(() => {
+      const s = this.ui.saved();
+      if (s && s.seq > startSeq) untracked(() => this.month.set(s.date.slice(0, 7)));
+    });
+  }
   protected readonly age = computed(() => babyAgeText(this.s().babyBirthday));
 
   private readonly monthTx = computed(() => this.ledger.inMonth(this.month()));
