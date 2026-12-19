@@ -1,6 +1,7 @@
 import { effect, inject, Injectable, signal } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Transaction, TransactionDraft } from '../models/ledger';
+import { Issue, IssuePage, Reporter } from '../models/issue';
 
 export interface TxEditorState {
   /** 有值 = 編輯；沒有 = 新增 */
@@ -8,12 +9,29 @@ export interface TxEditorState {
   preset?: Partial<TransactionDraft>;
 }
 
-/** 跨頁面的 UI 狀態：記帳表單、提示訊息 */
+export interface IssueEditorState {
+  /** 有值 = 編輯；沒有 = 新增 */
+  issue?: Issue;
+  /** 新增時預先選好的頁面（從哪一頁打開） */
+  page?: IssuePage | '';
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+/** 跨頁面的 UI 狀態：記帳表單、問題回報、提示訊息 */
 @Injectable({ providedIn: 'root' })
 export class UiService {
   private readonly storage = inject(StorageService);
 
   readonly txEditor = signal<TxEditorState | null>(null);
+  readonly issueEditor = signal<IssueEditorState | null>(null);
+  /** 回報頁要選起來並閃一下的問題 */
+  readonly issueFocus = signal<string | null>(null);
+  /** 這台裝置上次選的「誰記的」 */
+  readonly reporter = signal<Reporter | ''>(this.storage.load('ui-reporter', ''));
   /** 記帳頁目前看的帳本（'all' = 全部）；只存在這台裝置 */
   readonly currentBook = signal<string>(this.storage.load('ui-current-book', 'all'));
   /** 上次記帳用的帳本，在「全部」記一筆時預先選好 */
@@ -21,11 +39,13 @@ export class UiService {
   /** 最近一次存好的帳（seq 每次加一），讓頁面跳到那筆所在的月份與帳本 */
   readonly saved = signal<{ seq: number; id: string; date: string; bookId: string } | null>(null);
   readonly toast = signal<string>('');
+  readonly toastActions = signal<ToastAction[]>([]);
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     effect(() => this.storage.save('ui-current-book', this.currentBook()));
     effect(() => this.storage.save('ui-last-book', this.lastBook()));
+    effect(() => this.storage.save('ui-reporter', this.reporter()));
   }
 
   openTxEditor(state: TxEditorState = {}): void {
@@ -36,13 +56,29 @@ export class UiService {
     this.txEditor.set(null);
   }
 
+  openIssueEditor(state: IssueEditorState = {}): void {
+    this.issueEditor.set(state);
+  }
+
+  closeIssueEditor(): void {
+    this.issueEditor.set(null);
+  }
+
   markSaved(id: string, date: string, bookId: string): void {
     this.saved.set({ seq: (this.saved()?.seq ?? 0) + 1, id, date, bookId });
   }
 
-  notify(message: string): void {
+  /** actions：提示旁邊的小按鈕（例如「復原」），有按鈕時提示停久一點 */
+  notify(message: string, actions: ToastAction[] = []): void {
     clearTimeout(this.toastTimer);
     this.toast.set(message);
-    this.toastTimer = setTimeout(() => this.toast.set(''), 2600);
+    this.toastActions.set(actions);
+    this.toastTimer = setTimeout(() => this.dismissToast(), actions.length ? 5000 : 2600);
+  }
+
+  dismissToast(): void {
+    clearTimeout(this.toastTimer);
+    this.toast.set('');
+    this.toastActions.set([]);
   }
 }

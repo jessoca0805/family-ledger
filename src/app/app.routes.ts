@@ -25,6 +25,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/reports/reports-page').then((m) => m.ReportsPage),
   },
   {
+    path: 'issues',
+    title: '測試回報',
+    loadComponent: () => import('./features/issues/issues-page').then((m) => m.IssuesPage),
+  },
+  {
     path: 'settings',
     title: '設定',
     loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),

@@ -29,6 +29,8 @@ export interface SyncChannel {
   key: string;
   kind: 'list' | 'value';
   fallback: unknown;
+  /** replaceAll 的資料裡沒有這份時保留原本的（測試回報） */
+  keepOnReset?: boolean;
   current(): unknown;
   /** 套用雲端傳來的資料（不會再上傳回去） */
   apply(remote: unknown): void;
@@ -137,7 +139,10 @@ export class SyncService {
 
   /** 整本帳換成 data（匯入備份、載入範例、清除全部）；登入中會連雲端一起換 */
   replaceAll(data: Record<string, unknown>): void {
-    for (const ch of this.channels.values()) ch.reset(data[ch.key] ?? ch.fallback);
+    for (const ch of this.channels.values()) {
+      if (ch.keepOnReset && data[ch.key] === undefined) continue;
+      ch.reset(data[ch.key] ?? ch.fallback);
+    }
   }
 
   // ───────── 內部 ─────────

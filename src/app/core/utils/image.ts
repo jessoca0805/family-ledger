@@ -24,3 +24,27 @@ export async function toSquareThumbnail(file: File, size = 256): Promise<string>
     bitmap.close();
   }
 }
+
+/**
+ * 問題回報的截圖：等比例縮到最長邊 max px，轉成 JPEG data URL（約 40–90 KB），
+ * 才放得進 localStorage 與雲端文件。
+ */
+export async function toScreenshot(file: Blob, max = 900): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('不是圖片檔');
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('瀏覽器不支援圖片處理');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.65);
+  } finally {
+    bitmap.close();
+  }
+}
