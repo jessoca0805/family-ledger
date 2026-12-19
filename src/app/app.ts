@@ -1,4 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DestroyRef, inject } from '@angular/core';
+import { installImeEnterGuard } from './core/utils/ime-guard';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { IssuesStore } from './core/stores/issues.store';
 import { IssuePage } from './core/models/issue';
@@ -78,6 +79,11 @@ export class App {
   private readonly router = inject(Router);
   /** 在 App 就建立，讓問題與待辦一開始就同步，導覽列也有數字 */
   protected readonly issues = inject(IssuesStore);
+
+  constructor() {
+    // 中文輸入法按 Enter 選字時，不要被當成「送出」（例如直接建立帳本）
+    inject(DestroyRef).onDestroy(installImeEnterGuard());
+  }
 
   /** 從哪一頁按 🐞，就預先選好那一頁 */
   protected reportIssue(): void {
