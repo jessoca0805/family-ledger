@@ -17,6 +17,18 @@ import { todayStr } from '../../core/utils/date';
   template: `
     <app-modal [title]="state().tx ? '編輯這筆帳' : '記一筆'" (closed)="closed.emit()">
       <form class="form" (ngSubmit)="save()">
+        @if (ledger.books().length > 1) {
+          <fieldset class="field">
+            <legend class="legend-row"><span>{{ state().tx ? '帳本' : '記在哪本帳本' }}</span>
+              @if (!bookId()) { <small class="hint">必選</small> }</legend>
+            <div class="chip-row" role="radiogroup" aria-label="帳本">
+              @for (b of ledger.books(); track b.id) {
+                <button type="button" class="chip" role="radio" [class.on]="bookId() === b.id" [class.chip--need]="!bookId()"
+                  [attr.aria-checked]="bookId() === b.id" [style.--book-color]="b.color" (click)="bookId.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+              }
+            </div>
+          </fieldset>
+        }
         <div class="segmented" role="radiogroup" aria-label="收支類型">
           <button type="button" [class.on]="type() === 'expense'" (click)="setType('expense')">支出</button>
           <button type="button" [class.on]="type() === 'income'" (click)="setType('income')">收入</button>
@@ -182,6 +194,7 @@ export class TransactionForm implements OnInit {
   protected readonly beneficiary = signal<BeneficiaryId>('family');
   protected readonly note = signal('');
   protected readonly error = signal('');
+  protected readonly bookId = signal('');
 
   protected readonly catEdit = signal<'none' | 'add' | 'edit'>('none');
   protected readonly catName = signal('');
@@ -206,6 +219,20 @@ export class TransactionForm implements OnInit {
     if (src.payer) this.payer.set(src.payer);
     if (src.beneficiary) this.beneficiary.set(src.beneficiary);
     if (src.note) this.note.set(src.note);
+    this.bookId.set(this.initialBook(tx));
+  }
+
+  /** 編輯：原本的帳本；新增：目前看的帳本 → 上次用的帳本 → 只有一本時就是那本 */
+  private initialBook(tx?: { bookId?: string }): string {
+    const books = this.ledger.books();
+    const valid = (id: string | undefined) => (id && books.some((b) => b.id === id) ? id : '');
+    if (tx) return this.ledger.bookIdOf(tx);
+    return (
+      valid(this.state().preset?.bookId) ||
+      valid(this.ui.currentBook() === 'all' ? '' : this.ui.currentBook()) ||
+      valid(this.ui.lastBook()) ||
+      (books.length === 1 ? books[0].id : '')
+    );
   }
 
   protected setType(t: TxType): void {
@@ -290,6 +317,7 @@ export class TransactionForm implements OnInit {
     if (!amount || amount <= 0) return this.error.set('請輸入大於 0 的金額');
     if (!this.categoryId()) return this.error.set('請選擇分類');
     if (!this.date()) return this.error.set('請選擇日期');
+    if (!this.bookId()) return this.error.set('請先選一本帳本');
     const draft = {
       type: this.type(),
       amount,
@@ -298,14 +326,17 @@ export class TransactionForm implements OnInit {
       payer: this.payer(),
       beneficiary: this.type() === 'income' ? ('family' as const) : this.beneficiary(),
       note: this.note().trim(),
+      bookId: this.bookId(),
     };
+    this.ui.lastBook.set(this.bookId());
     const tx = this.state().tx;
     if (tx) {
       this.ledger.update(tx.id, draft);
       this.ui.notify('已更新 ✏️');
     } else {
       this.ledger.add(draft);
-      this.ui.notify('記好了！🐻');
+      const multi = this.ledger.books().length > 1;
+      this.ui.notify(multi ? `已記到「${this.ledger.book(draft.bookId).name}」✨` : '記好了！🐻');
     }
     this.closed.emit();
   }

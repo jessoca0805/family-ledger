@@ -130,6 +130,7 @@ export class ChildcareStore {
       beneficiary: 'baby',
       note: this.billNote(bill),
       source: { kind: 'childcare-bill', refId: bill.id },
+      bookId: this.ledger.book(this.settingsStore.settings().childcareBookId || undefined).id,
     });
     this.patchBill(id, { status: 'paid', paidDate, paidBy, transactionId: tx.id });
   }

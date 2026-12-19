@@ -36,8 +36,30 @@ export interface Transaction {
   beneficiary: BeneficiaryId;
   note: string;
   source?: TxSource;
+  /** 所屬帳本（舊資料沒有，視為預設帳本） */
+  bookId?: string;
   createdAt: string;
 }
+
+/** 帳本：例如共同包、寶寶、汽車 */
+export interface Book {
+  id: string;
+  name: string;
+  icon: string;
+  /** 帳本底色 */
+  color: string;
+}
+
+/** 預設帳本 id：舊帳目沒有 bookId 時歸在這本 */
+export const MAIN_BOOK_ID = 'main';
+
+export const BOOK_COLORS = ['#f3dfa6', '#f6d6cb', '#dbe8f3', '#dcebc9', '#e6dcef', '#f6dfc6'];
+
+export const BOOK_ICONS = [
+  '👛', '🍼', '🚗', '🏠', '✈️', '🎁', '📚', '🐶', '💰', '🏦', '🎓', '🩺', '🛒', '🎉', '🌱', '⭐',
+];
+
+export const DEFAULT_BOOKS: Book[] = [{ id: MAIN_BOOK_ID, name: '家庭帳本', icon: '👛', color: BOOK_COLORS[0] }];
 
 export type TransactionDraft = Omit<Transaction, 'id' | 'createdAt'>;
 

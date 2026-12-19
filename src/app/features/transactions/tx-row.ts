@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Transaction } from '../../core/models/ledger';
 import { categoryById } from '../../core/data/categories';
 import { SettingsStore } from '../../core/stores/settings.store';
+import { LedgerStore } from '../../core/stores/ledger.store';
 import { UiService } from '../../core/services/ui.service';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 
@@ -15,6 +16,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
       <span class="tx-row__main">
         <span class="tx-row__title">
           {{ tx().note || category().name }}
+          @if (showBook()) { <span class="book-tag" [style.background]="bookInfo().color">{{ bookInfo().name }}</span> }
           @if (tx().source) { <span class="tag">托育自動</span> }
         </span>
         <span class="tx-row__meta">
@@ -31,8 +33,12 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 export class TxRow {
   readonly tx = input.required<Transaction>();
   readonly showDate = input(false);
+  /** 在「全部」時顯示所屬帳本標籤 */
+  readonly showBook = input(false);
 
   protected readonly settings = inject(SettingsStore);
+  private readonly ledger = inject(LedgerStore);
+  protected readonly bookInfo = computed(() => this.ledger.book(this.ledger.bookIdOf(this.tx())));
   private readonly ui = inject(UiService);
   private readonly router = inject(Router);
 

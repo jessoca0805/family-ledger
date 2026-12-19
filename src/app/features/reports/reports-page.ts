@@ -37,6 +37,16 @@ interface Bar {
       </div>
     </header>
 
+    @if (ledger.books().length > 1) {
+      <div class="chip-row report-books" role="radiogroup" aria-label="看哪本帳本">
+        <button type="button" class="chip" role="radio" [class.on]="book() === 'all'" [attr.aria-checked]="book() === 'all'" (click)="book.set('all')">📚 全部</button>
+        @for (b of ledger.books(); track b.id) {
+          <button type="button" class="chip" role="radio" [class.on]="book() === b.id" [attr.aria-checked]="book() === b.id"
+            [style.--book-color]="b.color" (click)="book.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+        }
+      </div>
+    }
+
     <section class="stat-grid">
       <article class="stat card tone-mint"><small>{{ unit() }}收入</small><b>{{ summary().income | twd }}</b></article>
       <article class="stat card tone-peach"><small>{{ unit() }}支出</small><b>{{ summary().expense | twd }}</b></article>
@@ -105,6 +115,13 @@ interface Bar {
       }
     </section>
 
+    @if (book() === 'all' && bookRows().length > 1) {
+      <section class="card">
+        <header class="card__head"><h3>{{ periodLabel() }}各帳本支出</h3></header>
+        <app-hbar-list [rows]="bookRows()" [caption]="periodLabel() + '各帳本支出'" />
+      </section>
+    }
+
     <div class="two-col">
       <section class="card">
         <header class="card__head"><h3>{{ periodLabel() }}支出分類</h3></header>
@@ -150,12 +167,24 @@ interface Bar {
   `,
 })
 export class ReportsPage {
-  private readonly ledger = inject(LedgerStore);
+  protected readonly ledger = inject(LedgerStore);
   private readonly settings = inject(SettingsStore);
 
   protected readonly s = this.settings.settings;
   protected readonly monthLabel = monthLabel;
   protected readonly view = signal<'month' | 'year'>('month');
+  /** 'all' = 全部帳本 */
+  protected readonly book = signal('all');
+
+  /** 「全部」時比較各帳本支出 */
+  protected readonly bookRows = computed(() => {
+    const tx = this.view() === 'month' ? this.ledger.inMonth(this.month()) : this.ledger.inYear(Number(this.year()));
+    return this.ledger.books().map((b) => ({
+      icon: b.icon,
+      label: b.name,
+      amount: this.ledger.inBook(tx, b.id).filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0),
+    }));
+  });
   protected readonly month = signal(currentMonth());
   protected readonly year = signal(currentMonth().slice(0, 4));
   protected readonly settleMonth = signal(currentMonth());
@@ -167,7 +196,10 @@ export class ReportsPage {
   );
 
   private readonly periodTx = computed(() =>
-    this.view() === 'month' ? this.ledger.inMonth(this.month()) : this.ledger.inYear(Number(this.year())),
+    this.ledger.inBook(
+      this.view() === 'month' ? this.ledger.inMonth(this.month()) : this.ledger.inYear(Number(this.year())),
+      this.book(),
+    ),
   );
   protected readonly summary = computed(() => this.ledger.summarize(this.periodTx()));
 
@@ -182,7 +214,7 @@ export class ReportsPage {
   });
 
   private readonly monthBars = computed<Bar[]>(() => {
-    const tx = this.ledger.inYear(Number(this.year()));
+    const tx = this.ledger.inBook(this.ledger.inYear(Number(this.year())), this.book());
     return Array.from({ length: 12 }, (_, i) => {
       const key = `${this.year()}-${String(i + 1).padStart(2, '0')}`;
       const sum = this.ledger.summarize(tx.filter((t) => monthOf(t.date) === key));
@@ -238,7 +270,7 @@ export class ReportsPage {
 
   protected readonly split = computed(() => {
     const list = this.ledger
-      .inMonth(this.view() === 'month' ? this.month() : this.settleMonth())
+      .inBook(this.ledger.inMonth(this.view() === 'month' ? this.month() : this.settleMonth()), this.book())
       .filter((t) => t.type === 'expense' && (t.beneficiary === 'family' || t.beneficiary === 'baby'));
     const dadPaid = list.filter((t) => t.payer === 'dad').reduce((s, t) => s + t.amount, 0);
     const momPaid = list.filter((t) => t.payer === 'mom').reduce((s, t) => s + t.amount, 0);

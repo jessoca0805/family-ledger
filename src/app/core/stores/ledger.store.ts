@@ -9,7 +9,15 @@ import {
   setCategoryEdits,
   setCategoryGroups,
 } from '../data/categories';
-import { Category, CategoryGroup, LedgerSummary, TxType, Transaction, TransactionDraft } from '../models/ledger';
+import {
+  Book,
+  BOOK_COLORS,
+  DEFAULT_BOOKS,
+  MAIN_BOOK_ID,
+  Category,
+  CategoryGroup,
+  LedgerSummary,
+  TxType, Transaction, TransactionDraft } from '../models/ledger';
 import { monthOf, uid } from '../utils/date';
 
 /** 家庭帳本：所有收支的單一來源（托育模組繳費／補助入帳也會寫進來） */
@@ -22,6 +30,73 @@ export class LedgerStore {
 
   /** 所有分類（內建＋自訂，含改名、換圖示） */
   readonly categories = allCategories;
+
+  /** 帳本清單與順序（整份同步） */
+  private readonly bookState = syncedValue<Book[]>('books', DEFAULT_BOOKS);
+  readonly books = computed(() => (this.bookState().length ? this.bookState() : DEFAULT_BOOKS));
+
+  /** 帳目所屬帳本 id（舊資料沒有 bookId → 預設帳本；帳本已不存在 → 第一本） */
+  bookIdOf(tx: Pick<Transaction, 'bookId'>): string {
+    const id = tx.bookId ?? MAIN_BOOK_ID;
+    return this.books().some((b) => b.id === id) ? id : this.books()[0].id;
+  }
+
+  book(id: string | undefined): Book {
+    return this.books().find((b) => b.id === id) ?? this.books()[0];
+  }
+
+  /** 篩選某本帳的帳目；'all' 代表全部帳本 */
+  inBook(list: Transaction[], bookId: string): Transaction[] {
+    return bookId === 'all' ? list : list.filter((t) => this.bookIdOf(t) === bookId);
+  }
+
+  addBook(draft: Omit<Book, 'id'>): Book {
+    const book: Book = { ...draft, name: draft.name.trim(), id: uid() };
+    this.bookState.update((list) => [...(list.length ? list : DEFAULT_BOOKS), book]);
+    return book;
+  }
+
+  updateBook(id: string, patch: Partial<Omit<Book, 'id'>>): void {
+    this.bookState.update((list) =>
+      (list.length ? list : DEFAULT_BOOKS).map((b) =>
+        b.id === id ? { ...b, ...patch, name: (patch.name ?? b.name).trim() || b.name } : b,
+      ),
+    );
+  }
+
+  /** 調整帳本順序：delta = -1 往前、1 往後 */
+  moveBook(id: string, delta: number): void {
+    const list = [...this.books()];
+    const i = list.findIndex((b) => b.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    this.bookState.set(list);
+  }
+
+  bookCount(id: string): number {
+    return this.state().filter((t) => this.bookIdOf(t) === id).length;
+  }
+
+  /**
+   * 刪除帳本：moveTo 有值 → 帳目搬到那本；null → 帳目一起刪除。
+   * 至少要留一本，最後一本不能刪。
+   */
+  removeBook(id: string, moveTo: string | null): void {
+    if (this.books().length <= 1) return;
+    const inBook = (t: Transaction) => this.bookIdOf(t) === id;
+    if (moveTo) {
+      this.state.update((list) => list.map((t) => (inBook(t) ? { ...t, bookId: moveTo } : t)));
+    } else {
+      this.state.update((list) => list.filter((t) => !inBook(t) || !!t.source));
+    }
+    this.bookState.set(this.books().filter((b) => b.id !== id));
+  }
+
+  /** 下一本新帳本建議用的顏色（輪流） */
+  nextBookColor(): string {
+    return BOOK_COLORS[this.books().length % BOOK_COLORS.length];
+  }
 
   /** 分類群組與順序（整份同步） */
   private readonly groupState = syncedValue<CategoryGroup[]>('category-groups', DEFAULT_GROUPS);

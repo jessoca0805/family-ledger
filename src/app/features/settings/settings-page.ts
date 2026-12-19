@@ -1,4 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { BookEditor } from '../transactions/book-editor';
+import { LedgerStore } from '../../core/stores/ledger.store';
+import { Book } from '../../core/models/ledger';
 import { DatePicker } from '../../shared/components/date-picker';
 import { FormsModule } from '@angular/forms';
 import { DEFAULT_LEDGER_NAME, SettingsStore } from '../../core/stores/settings.store';
@@ -18,7 +21,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker],
+  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -155,6 +158,17 @@ import { MoneyInput } from '../../shared/directives/money-input';
           <button type="button" class="chip chip--small" (click)="addItem()">＋ 新增項目</button>
           <p class="hint">每月應繳約 {{ estimate() | twd }}</p>
         </fieldset>
+        @if (ledger.books().length > 1) {
+          <fieldset class="field">
+            <legend>托嬰費繳費後自動記到</legend>
+            <div class="chip-row" role="radiogroup" aria-label="托嬰費記到哪本帳本">
+              @for (b of ledger.books(); track b.id) {
+                <button type="button" class="chip" role="radio" [class.on]="childcareBook() === b.id" [attr.aria-checked]="childcareBook() === b.id"
+                  [style.--book-color]="b.color" (click)="draft.childcareBookId = b.id">{{ b.icon }} {{ b.name }}</button>
+              }
+            </div>
+          </fieldset>
+        }
       </section>
 
       <div class="form-actions">
@@ -162,6 +176,30 @@ import { MoneyInput } from '../../shared/directives/money-input';
         <button type="submit" class="btn btn--primary">儲存設定</button>
       </div>
     </form>
+
+    <section class="card">
+      <header class="card__head"><h3>📚 帳本</h3></header>
+      <p class="hint">記帳頁上方的頁籤；點一下可以改名、換圖示顏色、調整順序；按 🗑️ 刪除。</p>
+      <div class="book-list">
+        @for (b of ledger.books(); track b.id) {
+          <div class="book-list__row">
+            <button type="button" class="tx-row" (click)="bookEdit.set({ book: b })">
+              <span class="tx-row__icon" [style.background]="b.color">{{ b.icon }}</span>
+              <span class="tx-row__main">
+                <span class="tx-row__title">{{ b.name }}</span>
+                <span class="tx-row__meta">{{ ledger.bookCount(b.id) }} 筆</span>
+              </span>
+              <span class="muted" aria-hidden="true">✏️</span>
+            </button>
+            <button type="button" class="icon-btn book-list__del" [disabled]="ledger.books().length <= 1"
+              [attr.aria-label]="'刪除「' + b.name + '」'" [attr.title]="ledger.books().length <= 1 ? '至少要保留一本帳本' : '刪除帳本'"
+              (click)="bookEdit.set({ book: b, del: true })">🗑️</button>
+          </div>
+        }
+      </div>
+      <button type="button" class="chip chip--dashed" (click)="bookEdit.set({})">＋ 新增帳本</button>
+    </section>
+    @if (bookEdit(); as e) { <app-book-editor [book]="e.book" [startDeleting]="!!e.del" (closed)="bookEdit.set(null)" /> }
 
     <section class="card">
       <header class="card__head"><h3>💾 資料管理</h3></header>
@@ -193,6 +231,13 @@ export class SettingsPage implements OnInit {
   }));
 
   protected draft!: FamilySettings;
+  protected readonly ledger = inject(LedgerStore);
+  protected readonly bookEdit = signal<{ book?: Book; del?: boolean } | null>(null);
+
+  /** 表單中選的托嬰帳本（沒設定或已刪除 → 預設帳本） */
+  protected childcareBook(): string {
+    return this.ledger.book(this.draft.childcareBookId || undefined).id;
+  }
   protected readonly items = signal<BillItem[]>([]);
   /** 上傳是非同步的，用 signal 讓預覽即時更新 */
   protected readonly photo = signal('');

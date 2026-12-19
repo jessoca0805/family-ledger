@@ -43,4 +43,6 @@ export interface FamilySettings {
   /** 共同開銷中爸爸負擔的比例（0–100），媽媽負擔其餘 */
   dadShareRatio: number;
   daycare: DaycareSettings;
+  /** 托嬰費繳費時自動記到哪本帳本（空字串＝預設帳本） */
+  childcareBookId?: string;
 }
