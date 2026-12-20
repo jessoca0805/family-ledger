@@ -6,6 +6,7 @@ import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService } from '../../core/services/ui.service';
 import { categoryById } from '../../core/data/categories';
 import { PayerId } from '../../core/models/family';
+import { Transaction } from '../../core/models/ledger';
 import { ImportRow, readLedgerCsv, toDraft, txKey } from '../../core/utils/csv-import';
 import { monthLabel, monthOf } from '../../core/utils/date';
 
@@ -70,6 +71,21 @@ import { monthLabel, monthOf } from '../../core/utils/date';
             <b>{{ fresh().length }}</b> 筆待匯入，支出 {{ freshExpense() | twd }}
             @if (dupes()) { <span class="muted">（{{ dupes() }} 筆已在帳本中，會略過）</span> }
           </div>
+
+          @if (dupeBooks().length) {
+            <div class="import-dupes">
+              <p class="small">
+                已經在：
+                @for (b of dupeBooks(); track b.id) { <span class="import-dupes__book">{{ b.icon }} {{ b.name }} {{ b.count }} 筆</span> }
+              </p>
+              @if (misplaced().length) {
+                <p class="small muted">其中 {{ misplaced().length }} 筆不在這次要匯入的帳本裡（例如之前刪除帳本時，帳被搬到了別本）。</p>
+                <button type="button" class="btn btn--ghost btn--small" (click)="moveMisplaced()">
+                  把這 {{ misplaced().length }} 筆搬到「{{ misplacedTargets() }}」
+                </button>
+              }
+            </div>
+          }
 
           <ul class="import-preview">
             @for (r of fresh().slice(0, 50); track $index) {
@@ -139,21 +155,55 @@ export class CsvImport {
     return this.inMonth().filter((r) => this.target(r.account || '（無帳戶）') !== '');
   });
 
-  /** 扣掉帳本裡已有的（同一筆出現幾次就扣幾次） */
-  protected readonly fresh = computed(() => {
-    const existing = new Map<string, number>();
-    for (const tx of this.ledger.transactions()) existing.set(txKey(tx), (existing.get(txKey(tx)) ?? 0) + 1);
-    return this.selected().filter((r) => {
-      const key = txKey(r);
-      const n = existing.get(key) ?? 0;
-      if (n > 0) {
-        existing.set(key, n - 1);
-        return false;
-      }
-      return true;
-    });
+  /** 扣掉帳本裡已有的（不分帳本，同一筆出現幾次就扣幾次），並記下對到哪一筆 */
+  private readonly matched = computed(() => {
+    const existing = new Map<string, Transaction[]>();
+    for (const tx of this.ledger.transactions()) existing.set(txKey(tx), [...(existing.get(txKey(tx)) ?? []), tx]);
+    const fresh: ImportRow[] = [];
+    const dupes: { row: ImportRow; tx: Transaction }[] = [];
+    for (const row of this.selected()) {
+      const tx = existing.get(txKey(row))?.shift();
+      if (tx) dupes.push({ row, tx });
+      else fresh.push(row);
+    }
+    return { fresh, dupes };
   });
-  protected readonly dupes = computed(() => this.selected().length - this.fresh().length);
+  protected readonly fresh = computed(() => this.matched().fresh);
+  protected readonly dupes = computed(() => this.matched().dupes.length);
+
+  /** 已存在的帳在哪幾本帳本 */
+  protected readonly dupeBooks = computed(() => {
+    const count = new Map<string, number>();
+    for (const { tx } of this.matched().dupes) count.set(this.ledger.bookIdOf(tx), (count.get(this.ledger.bookIdOf(tx)) ?? 0) + 1);
+    return [...count.entries()].map(([id, n]) => ({ ...this.ledger.book(id), count: n }));
+  });
+
+  /** 已存在、但不在這次要匯入的帳本裡的帳 */
+  protected readonly misplaced = computed(() =>
+    this.matched().dupes.filter(({ row, tx }) => this.target(row.account || '（無帳戶）') !== this.ledger.bookIdOf(tx)),
+  );
+  protected readonly misplacedTargets = computed(() =>
+    [...new Set(this.misplaced().map(({ row }) => this.targetName(row.account || '（無帳戶）')))].join('」、「'),
+  );
+
+  private targetName(account: string): string {
+    const t = this.target(account);
+    return t.startsWith('new:') ? t.slice(4) : this.ledger.book(t).name;
+  }
+
+  /** 把已存在、但在別本的帳搬到要匯入的帳本（需要時先建立新帳本） */
+  protected moveMisplaced(): void {
+    const items = this.misplaced();
+    const resolved = this.resolveTargets();
+    const byBook = new Map<string, string[]>();
+    for (const { row, tx } of items) {
+      const id = resolved.get(row.account || '（無帳戶）');
+      if (id) byBook.set(id, [...(byBook.get(id) ?? []), tx.id]);
+    }
+    for (const [bookId, ids] of byBook) this.ledger.moveToBook(ids, bookId);
+    const names = [...byBook.keys()].map((id) => this.ledger.book(id).name).join('」、「');
+    this.ui.notify(`已把 ${items.length} 筆搬到「${names}」`);
+  }
   protected readonly freshExpense = computed(() =>
     this.fresh().filter((r) => r.type === 'expense').reduce((s, r) => s + r.amount, 0),
   );
@@ -177,9 +227,8 @@ export class CsvImport {
     }
   }
 
-  protected run(): void {
-    const payer = this.payer();
-    // 先建立需要的新帳本
+  /** 帳戶 → 帳本 id；要建立的新帳本先建好，之後選單也改指向它 */
+  private resolveTargets(): Map<string, string> {
     const resolved = new Map<string, string>();
     for (const { name } of this.monthAccounts()) {
       const t = this.target(name);
@@ -187,10 +236,17 @@ export class CsvImport {
         const existing = this.ledger.books().find((b) => b.name === t.slice(4));
         const book = existing ?? this.ledger.addBook({ name: t.slice(4), icon: '📒', color: this.ledger.nextBookColor() });
         resolved.set(name, book.id);
+        this.setTarget(name, book.id);
       } else if (t) {
         resolved.set(name, t);
       }
     }
+    return resolved;
+  }
+
+  protected run(): void {
+    const payer = this.payer();
+    const resolved = this.resolveTargets();
     const drafts = this.fresh().map((r) => ({ ...toDraft(r, payer), bookId: resolved.get(r.account || '（無帳戶）') }));
     const n = this.ledger.addMany(drafts);
     const books = new Set(drafts.map((d) => d.bookId)).size;

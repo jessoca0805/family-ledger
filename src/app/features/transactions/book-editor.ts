@@ -98,8 +98,9 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
           }
           <div class="form-actions">
             <span class="spacer"></span>
+            @if (count() && !mode()) { <span class="muted small">先選上面一種處理方式</span> }
             <button type="button" class="btn btn--ghost" (click)="cancelDelete()">取消</button>
-            <button type="button" class="btn btn--danger" (click)="confirmDelete()">刪除帳本</button>
+            <button type="button" class="btn btn--danger" [disabled]="count() && !mode()" (click)="confirmDelete()">刪除帳本</button>
           </div>
         </div>
       </app-modal>
@@ -129,7 +130,8 @@ export class BookEditor implements OnInit {
   protected readonly error = signal('');
 
   protected readonly deleting = signal(false);
-  protected readonly mode = signal<'move' | 'delete'>('move');
+  /** 有帳時一定要自己選：搬走或一起刪（不預設，避免以為刪掉了其實是搬走） */
+  protected readonly mode = signal<'move' | 'delete' | ''>('');
   protected readonly moveTo = signal('');
 
   protected readonly index = computed(() => this.ledger.books().findIndex((b) => b.id === this.book()?.id));
@@ -175,7 +177,7 @@ export class BookEditor implements OnInit {
   }
 
   protected startDelete(): void {
-    this.mode.set('move');
+    this.mode.set('');
     this.moveTo.set(this.others()[0]?.id ?? '');
     this.deleting.set(true);
   }
@@ -188,9 +190,13 @@ export class BookEditor implements OnInit {
   protected confirmDelete(): void {
     const b = this.book();
     if (!b) return;
-    const move = this.count() && this.mode() === 'move' ? this.moveTo() : null;
+    const n = this.count();
+    if (n && !this.mode()) return;
+    const move = n && this.mode() === 'move' ? this.moveTo() : null;
     this.ledger.removeBook(b.id, move);
-    this.ui.notify(`已刪除「${b.name}」`);
+    if (move) this.ui.notify(`已刪除「${b.name}」，${n} 筆帳搬到「${this.ledger.book(move).name}」`);
+    else if (n) this.ui.notify(`已刪除「${b.name}」和裡面的帳`);
+    else this.ui.notify(`已刪除「${b.name}」`);
     this.removed.emit(b.id);
     this.closed.emit();
   }

@@ -205,6 +205,12 @@ export class LedgerStore {
     );
   }
 
+  /** 把幾筆帳搬到另一本帳本 */
+  moveToBook(ids: string[], bookId: string): void {
+    const set = new Set(ids);
+    this.state.update((list) => list.map((t) => (set.has(t.id) ? { ...t, bookId } : t)));
+  }
+
   remove(id: string): void {
     this.state.update((list) => list.filter((tx) => tx.id !== id));
   }
