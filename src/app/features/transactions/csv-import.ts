@@ -7,7 +7,7 @@ import { UiService } from '../../core/services/ui.service';
 import { categoryById } from '../../core/data/categories';
 import { PayerId } from '../../core/models/family';
 import { Transaction } from '../../core/models/ledger';
-import { ImportRow, readLedgerCsv, toDraft, txKey } from '../../core/utils/csv-import';
+import { accountOf, ImportRow, readLedgerCsv, toDraft, txKey } from '../../core/utils/csv-import';
 import { monthLabel, monthOf } from '../../core/utils/date';
 
 @Component({
@@ -148,7 +148,7 @@ export class CsvImport {
   /** 這個月份裡出現的帳戶與筆數 */
   protected readonly monthAccounts = computed(() => {
     const map = new Map<string, number>();
-    for (const r of this.inMonth()) map.set(r.account || '（無帳戶）', (map.get(r.account || '（無帳戶）') ?? 0) + 1);
+    for (const r of this.inMonth()) map.set(accountOf(r), (map.get(accountOf(r)) ?? 0) + 1);
     return [...map.entries()].map(([name, count]) => ({ name, count }));
   });
 
@@ -201,18 +201,39 @@ export class CsvImport {
   private readonly selected = computed(() => {
     this.targets();
     this.ledger.books();
-    return this.inMonth().filter((r) => this.target(r.account || '（無帳戶）') !== '');
+    return this.inMonth().filter((r) => this.target(accountOf(r)) !== '');
   });
 
-  /** 扣掉帳本裡已有的（不分帳本，同一筆出現幾次就扣幾次），並記下對到哪一筆 */
+  /** 檔案裡所有的帳戶名稱 */
+  private readonly fileAccounts = computed(() => new Set(this.rows().map(accountOf)));
+
+  /**
+   * 帳本裡這筆帳算不算是 CSV 這個帳戶的那一筆：-1 不算；數字越小越優先。
+   * 有記帳戶的只對同一個帳戶；舊資料沒記帳戶，放在「檔案裡另一個帳戶的同名帳本」的不算。
+   */
+  private matchRank(tx: Transaction, account: string): number {
+    if (tx.importAccount) return tx.importAccount === account ? 0 : -1;
+    const bookId = this.ledger.bookIdOf(tx);
+    const bookName = this.ledger.book(bookId).name;
+    if (bookName !== account && this.fileAccounts().has(bookName)) return -1;
+    return bookId === this.target(account) ? 1 : 2;
+  }
+
+  /** 扣掉帳本裡已有的（同一筆出現幾次就扣幾次），並記下對到哪一筆 */
   private readonly matched = computed(() => {
     const existing = new Map<string, Transaction[]>();
     for (const tx of this.ledger.transactions()) existing.set(txKey(tx), [...(existing.get(txKey(tx)) ?? []), tx]);
     const fresh: ImportRow[] = [];
     const dupes: { row: ImportRow; tx: Transaction }[] = [];
     for (const row of this.selected()) {
-      const tx = existing.get(txKey(row))?.shift();
-      if (tx) dupes.push({ row, tx });
+      const pool = existing.get(txKey(row)) ?? [];
+      let best = -1;
+      let bestRank = Infinity;
+      pool.forEach((tx, i) => {
+        const rank = this.matchRank(tx, accountOf(row));
+        if (rank >= 0 && rank < bestRank) [best, bestRank] = [i, rank];
+      });
+      if (best >= 0) dupes.push({ row, tx: pool.splice(best, 1)[0] });
       else fresh.push(row);
     }
     return { fresh, dupes };
@@ -229,10 +250,10 @@ export class CsvImport {
 
   /** 已存在、但不在這次要匯入的帳本裡的帳 */
   protected readonly misplaced = computed(() =>
-    this.matched().dupes.filter(({ row, tx }) => this.target(row.account || '（無帳戶）') !== this.ledger.bookIdOf(tx)),
+    this.matched().dupes.filter(({ row, tx }) => this.target(accountOf(row)) !== this.ledger.bookIdOf(tx)),
   );
   protected readonly misplacedTargets = computed(() =>
-    [...new Set(this.misplaced().map(({ row }) => this.targetName(row.account || '（無帳戶）')))].join('」、「'),
+    [...new Set(this.misplaced().map(({ row }) => this.targetName(accountOf(row))))].join('」、「'),
   );
 
   private targetName(account: string): string {
@@ -246,10 +267,12 @@ export class CsvImport {
     const resolved = this.resolveTargets();
     const byBook = new Map<string, string[]>();
     for (const { row, tx } of items) {
-      const id = resolved.get(row.account || '（無帳戶）');
+      const id = resolved.get(accountOf(row));
       if (id) byBook.set(id, [...(byBook.get(id) ?? []), tx.id]);
     }
     for (const [bookId, ids] of byBook) this.ledger.moveToBook(ids, bookId);
+    // 舊資料補記帳戶，之後就不會和別的帳戶裡一樣的帳搞混
+    for (const { row, tx } of items) if (!tx.importAccount) this.ledger.update(tx.id, { importAccount: accountOf(row) });
     const names = [...byBook.keys()].map((id) => this.ledger.book(id).name).join('」、「');
     this.ui.notify(`已把 ${items.length} 筆搬到「${names}」`);
   }
@@ -297,7 +320,7 @@ export class CsvImport {
   protected run(): void {
     const resolved = this.resolveTargets();
     const drafts = this.fresh().map((r) => {
-      const account = r.account || '（無帳戶）';
+      const account = accountOf(r);
       return { ...toDraft(r, this.payerOf(account)), bookId: resolved.get(account) };
     });
     const remember = Object.fromEntries(

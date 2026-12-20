@@ -133,6 +133,53 @@ test.describe('匯入 CSV', () => {
     expect(b.x + b.width - (r.x + r.width)).toBeLessThan(40);
   });
 
+  test.describe('不同帳戶裡一模一樣的帳', () => {
+    // 共同包和小孩同一天都有一筆停車 $35
+    const twin = [
+      '"日期","帳戶","主分類","子分類","金額","收入/支出","付款人","地點","發票號碼","發票明細","備忘文字"',
+      '"2026-11-03","共同包","交通","停車","35","支出","","","","",""',
+      '"2026-11-03","小孩","交通","停車","35","支出","","","","",""',
+      '"2026-11-06","小孩","醫療","掛號","150","支出","","","","","小兒科"',
+    ].join('\n');
+    const pickTwin = async (page: Page, only?: string) => {
+      await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
+      await modal(page).locator('.file-pick input').setInputFiles({ name: 'twin.csv', mimeType: 'text/csv', buffer: Buffer.from(twin) });
+      if (only) for (const a of ['共同包', '小孩']) if (a !== only) await modal(page).getByLabel(`${a} 匯入到`).selectOption('');
+    };
+
+    test('刪掉小孩帳本後重新匯入，不會被共同包裡一樣的帳擋住', async ({ page }) => {
+      await pickTwin(page);
+      await modal(page).getByRole('button', { name: /匯入 3 筆/ }).click();
+      await deleteBook(page, '小孩', '一起刪除');
+
+      await pickTwin(page, '小孩');
+      await expect(summary(page)).toContainText('2 筆待匯入');
+      await expect(summary(page)).not.toContainText('已在帳本中');
+      await expect(modal(page).locator('.import-dupes')).toHaveCount(0);
+      // 共同包那筆還是會被認出來
+      await modal(page).getByLabel('共同包 匯入到').selectOption({ label: '📒 共同包' });
+      await expect(summary(page)).toContainText('1 筆已在帳本中');
+    });
+
+    test('舊資料（沒記帳戶）放在共同包帳本，也不會擋住小孩', async ({ page }) => {
+      await pickTwin(page, '共同包');
+      await modal(page).getByRole('button', { name: /匯入 1 筆/ }).click();
+      // 模擬這次修正前匯入的舊資料
+      await page.evaluate(() => {
+        const key = 'family-ledger:v1:transactions';
+        const list = JSON.parse(localStorage.getItem(key)!) as Record<string, unknown>[];
+        localStorage.setItem(key, JSON.stringify(list.map(({ importAccount: _, ...t }) => t)));
+      });
+      await page.reload();
+
+      await pickTwin(page);
+      await expect(summary(page)).toContainText('2 筆待匯入');
+      await expect(summary(page)).toContainText('1 筆已在帳本中');
+      await expect(modal(page).locator('.import-dupes')).toContainText('共同包 1 筆');
+      await expect(modal(page).locator('.import-dupes').getByRole('button')).toHaveCount(0);
+    });
+  });
+
   test('不是 CSV 格式的檔案會顯示錯誤', async ({ page }) => {
     await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
     await modal(page).locator('.file-pick input').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('hello') });

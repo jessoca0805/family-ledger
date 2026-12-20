@@ -38,6 +38,8 @@ export interface Transaction {
   source?: TxSource;
   /** 所屬帳本（舊資料沒有，視為預設帳本） */
   bookId?: string;
+  /** 從 CSV 匯入時的帳戶名稱；重新匯入時用來分辨不同帳戶裡一模一樣的帳 */
+  importAccount?: string;
   createdAt: string;
 }
 

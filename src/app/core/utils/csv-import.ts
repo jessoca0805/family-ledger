@@ -148,6 +148,9 @@ export function mapCategory(main: string, sub: string): string {
   }
 }
 
+/** CSV 的帳戶名稱；沒有帳戶的歸成一組 */
+export const accountOf = (row: Pick<ImportRow, 'account'>) => row.account || '（無帳戶）';
+
 export const toDraft = (row: ImportRow, payer: PayerId): TransactionDraft => ({
   date: row.date,
   type: row.type,
@@ -156,6 +159,7 @@ export const toDraft = (row: ImportRow, payer: PayerId): TransactionDraft => ({
   payer,
   beneficiary: row.beneficiary,
   note: row.note,
+  importAccount: accountOf(row),
 });
 
 /** 同日期、同金額、同分類、同備註視為已匯入過 */
