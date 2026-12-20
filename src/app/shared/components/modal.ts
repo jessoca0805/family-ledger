@@ -5,7 +5,7 @@ import { Component, input, output } from '@angular/core';
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="modal-backdrop" (click)="closed.emit()"></div>
-    <section class="modal card" role="dialog" aria-modal="true" [attr.aria-label]="title()">
+    <section class="modal card" [class.modal--fixed]="fixed()" role="dialog" aria-modal="true" [attr.aria-label]="title()">
       <header class="modal__head">
         <h2>{{ title() }}</h2>
         <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="關閉">✕</button>
@@ -16,5 +16,7 @@ import { Component, input, output } from '@angular/core';
 })
 export class Modal {
   readonly title = input('');
+  /** 固定高度：內容多了在裡面捲動，視窗不會跟著長高 */
+  readonly fixed = input(false);
   readonly closed = output<void>();
 }

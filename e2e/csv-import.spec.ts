@@ -8,7 +8,7 @@ const CSV = path.join(__dirname, 'fixtures', 'sample.csv');
 async function openImport(page: Page, account: string) {
   await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
   await modal(page).locator('.file-pick input').setInputFiles(CSV);
-  const selects = modal(page).locator('.import-map select');
+  const selects = modal(page).locator('.import-map select[aria-label$=" 匯入到"]');
   await expect(selects.first()).toBeVisible();
   for (const s of await selects.all()) {
     const label = (await s.getAttribute('aria-label'))!.replace(' 匯入到', '');
@@ -60,7 +60,7 @@ test.describe('匯入 CSV', () => {
     await expect(page.locator('.toast')).toContainText('已把 3 筆搬到「小孩」');
     await expect(dupes).toContainText('小孩 3 筆');
     await expect(dupes.getByRole('button')).toHaveCount(0);
-    await modal(page).getByRole('button', { name: '取消' }).click();
+    await modal(page).getByRole('button', { name: '關閉' }).click();
     await page.locator('.book-tab', { hasText: '小孩' }).click();
     await gotoMonth(page, '2026 年 11 月');
     await expect(page.locator('.tx-row', { hasText: '外套' })).toBeVisible();
@@ -72,6 +72,65 @@ test.describe('匯入 CSV', () => {
     await deleteBook(page, '小孩', '一起刪除');
     await openImport(page, '小孩');
     await expect(summary(page)).toContainText('3 筆待匯入');
+  });
+
+  test('每個帳戶各自選付款人，並記住上次的選擇', async ({ page }) => {
+    await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
+    await modal(page).locator('.file-pick input').setInputFiles(CSV);
+    const kid = modal(page).getByLabel('小孩 付款人');
+    const shared = modal(page).getByLabel('共同包 付款人');
+    // 沒選過：預設共同帳戶
+    await expect(kid).toHaveValue('shared');
+    await expect(modal(page).locator('.import-map__why').first()).toHaveText('預設');
+
+    // 「全部設成」爸爸，再把小孩改成媽媽
+    await modal(page).locator('.import-all').getByRole('button', { name: '爸爸' }).click();
+    await expect(kid).toHaveValue('dad');
+    await expect(shared).toHaveValue('dad');
+    await expect(modal(page).locator('.import-all .chip.on')).toHaveText('爸爸');
+    await kid.selectOption('mom');
+    await expect(modal(page).locator('.import-all .chip.on')).toHaveCount(0);
+
+    // 不匯入的帳戶，付款人選單停用
+    await modal(page).getByLabel('共同包 匯入到').selectOption('');
+    await expect(shared).toBeDisabled();
+    await modal(page).getByLabel('共同包 匯入到').selectOption({ label: '＋ 建立「共同包」' });
+
+    await modal(page).getByRole('button', { name: /匯入 6 筆/ }).click();
+    await expect(page.locator('.toast')).toContainText('已匯入 6 筆');
+
+    await gotoMonth(page, '2026 年 11 月');
+    await page.locator('.book-tab', { hasText: '小孩' }).click();
+    await expect(page.locator('.tx-row', { hasText: '外套' })).toContainText('媽媽付');
+    await page.locator('.book-tab', { hasText: '共同包' }).click();
+    await expect(page.locator('.tx-row', { hasText: '全聯' })).toContainText('爸爸付');
+
+    // 再打開匯入：帶入上次選的
+    await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
+    await modal(page).locator('.file-pick input').setInputFiles(CSV);
+    await expect(modal(page).getByLabel('小孩 付款人')).toHaveValue('mom');
+    await expect(modal(page).getByLabel('共同包 付款人')).toHaveValue('dad');
+    await expect(modal(page).locator('.import-map__why').first()).toHaveText('上次選的');
+  });
+
+  test('視窗高度固定，匯入按鈕在右下、沒有取消按鈕', async ({ page }) => {
+    const head = '"日期","帳戶","主分類","子分類","金額","收入/支出","付款人","地點","發票號碼","發票明細","備忘文字"';
+    const lines = Array.from({ length: 80 }, (_, i) => `"2026-11-${String((i % 28) + 1).padStart(2, '0')}","共同包","飲食","午餐","${100 + i}","支出","","","","","第${i}筆"`);
+    await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
+    const box = page.locator('.modal');
+    await page.waitForTimeout(300); // 等開啟動畫結束
+    const before = (await box.boundingBox())!.height;
+    await modal(page).locator('.file-pick input').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from([head, ...lines].join('\n')) });
+    const run = modal(page).getByRole('button', { name: /匯入 80 筆/ });
+    await expect(run).toBeVisible();
+    expect((await box.boundingBox())!.height).toBe(before);
+    await expect(modal(page).getByRole('button', { name: '取消' })).toHaveCount(0);
+
+    // 不用捲動就看得到匯入按鈕，而且靠右
+    const b = (await box.boundingBox())!;
+    const r = (await run.boundingBox())!;
+    expect(r.y + r.height).toBeLessThanOrEqual(b.y + b.height);
+    expect(b.x + b.width - (r.x + r.width)).toBeLessThan(40);
   });
 
   test('不是 CSV 格式的檔案會顯示錯誤', async ({ page }) => {

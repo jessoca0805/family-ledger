@@ -14,7 +14,7 @@ import { monthLabel, monthOf } from '../../core/utils/date';
   selector: 'app-csv-import',
   imports: [Modal, TwdPipe],
   template: `
-    <app-modal title="匯入 CSV" (closed)="closed.emit()">
+    <app-modal title="匯入 CSV" [fixed]="true" (closed)="closed.emit()">
       <div class="form">
         <div class="field">
           <span>選擇 CSV 檔</span>
@@ -28,43 +28,61 @@ import { monthLabel, monthOf } from '../../core/utils/date';
         @if (error()) { <p class="form-error">{{ error() }}</p> }
 
         @if (rows().length) {
-          <div class="field-row">
-            <label class="field">
-              <span>月份</span>
-              <select [value]="month()" (change)="month.set(val($event))">
-                <option value="">全部月份</option>
-                @for (m of months(); track m) { <option [value]="m" [selected]="m === month()">{{ label(m) }}</option> }
-              </select>
-            </label>
-            <label class="field">
-              <span>付款人</span>
-              <select (change)="payer.set($any(val($event)))">
-                @for (p of settings.payerOptions(); track p.id) {
-                  <option [value]="p.id" [selected]="p.id === payer()">{{ p.label }}</option>
-                }
-              </select>
-            </label>
-          </div>
+          <label class="field import-month">
+            <span>月份</span>
+            <select [value]="month()" (change)="month.set(val($event))">
+              <option value="">全部月份</option>
+              @for (m of months(); track m) { <option [value]="m" [selected]="m === month()">{{ label(m) }}</option> }
+            </select>
+          </label>
 
           <fieldset class="field">
-            <legend>帳戶 → 匯入到哪本帳本</legend>
-            <div class="import-map">
-              @for (a of monthAccounts(); track a.name) {
-                <span class="import-map__from">{{ a.name }} <small class="muted">{{ a.count }} 筆</small></span>
-                <span aria-hidden="true">→</span>
-                <select [attr.aria-label]="a.name + ' 匯入到'" (change)="setTarget(a.name, val($event))"
-                  [class.import-map__skip]="!target(a.name)" [class.import-map__new]="target(a.name).startsWith('new:')">
-                  @for (b of ledger.books(); track b.id) {
-                    <option [value]="b.id" [selected]="target(a.name) === b.id">{{ b.icon }} {{ b.name }}</option>
-                  }
-                  @if (!hasBook(a.name)) {
-                    <option [value]="'new:' + a.name" [selected]="target(a.name) === 'new:' + a.name">＋ 建立「{{ a.name }}」</option>
-                  }
-                  <option value="" [selected]="!target(a.name)">不匯入</option>
-                </select>
+            <legend>每個帳戶要匯到哪、誰付的</legend>
+            <div class="import-all">
+              <span>付款人全部設成：</span>
+              @for (p of settings.payerOptions(); track p.id) {
+                <button type="button" class="chip chip--small" [class.on]="allPayer() === p.id" (click)="setAllPayers(p.id)">
+                  {{ p.id === 'shared' ? '共同' : p.label }}
+                </button>
               }
             </div>
-            <small class="hint">名稱相同的會自動對好；選「不匯入」就跳過那個帳戶。</small>
+            <table class="import-map">
+              <thead>
+                <tr><th scope="col">CSV 帳戶</th><th scope="col" class="import-map__n">筆數</th><th scope="col">匯入到</th><th scope="col">付款人</th></tr>
+              </thead>
+              <tbody>
+                @for (a of monthAccounts(); track a.name) {
+                  <tr [class.import-map__off]="!target(a.name)">
+                    <th scope="row" class="import-map__from">
+                      {{ a.name }}<small class="muted import-map__count">{{ a.count }} 筆</small>
+                    </th>
+                    <td class="import-map__n">{{ a.count }}</td>
+                    <td>
+                      <select [attr.aria-label]="a.name + ' 匯入到'" (change)="setTarget(a.name, val($event))"
+                        [class.import-map__skip]="!target(a.name)" [class.import-map__new]="target(a.name).startsWith('new:')">
+                        @for (b of ledger.books(); track b.id) {
+                          <option [value]="b.id" [selected]="target(a.name) === b.id">{{ b.icon }} {{ b.name }}</option>
+                        }
+                        @if (!hasBook(a.name)) {
+                          <option [value]="'new:' + a.name" [selected]="target(a.name) === 'new:' + a.name">＋ 建立「{{ a.name }}」</option>
+                        }
+                        <option value="" [selected]="!target(a.name)">不匯入</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [attr.aria-label]="a.name + ' 付款人'" [disabled]="!target(a.name)"
+                        (change)="setPayer(a.name, $any(val($event)))">
+                        @for (p of settings.payerOptions(); track p.id) {
+                          <option [value]="p.id" [selected]="payerOf(a.name) === p.id">{{ p.label }}</option>
+                        }
+                      </select>
+                      @if (payerHint(a.name); as h) { <small class="import-map__why">{{ h }}</small> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <small class="hint">帳本名稱相同的會自動對好；付款人會記住上次選的。選「不匯入」就跳過那個帳戶。</small>
           </fieldset>
 
           <div class="import-summary">
@@ -99,11 +117,10 @@ import { monthLabel, monthOf } from '../../core/utils/date';
             @if (fresh().length > 50) { <li class="muted">…還有 {{ fresh().length - 50 }} 筆</li> }
           </ul>
 
-          <div class="form-actions">
+          <div class="form-actions import-actions">
             <button type="button" class="btn btn--primary" [disabled]="!fresh().length" (click)="run()">
               匯入 {{ fresh().length }} 筆
             </button>
-            <button type="button" class="btn btn--ghost" (click)="closed.emit()">取消</button>
           </div>
         }
       </div>
@@ -121,7 +138,8 @@ export class CsvImport {
   /** 帳戶名稱 → 帳本 id、'new:名稱'（建立新帳本）或 ''（不匯入）；沒設定過的用預設 */
   private readonly targets = signal<Record<string, string>>({});
   protected readonly month = signal('');
-  protected readonly payer = signal<PayerId>('shared');
+  /** 這次匯入手動改過的付款人（帳戶名稱 → 付款人） */
+  private readonly payers = signal<Record<string, PayerId>>({});
 
   protected readonly months = computed(() => [...new Set(this.rows().map((r) => monthOf(r.date)))].sort().reverse());
 
@@ -147,6 +165,37 @@ export class CsvImport {
 
   protected setTarget(account: string, value: string): void {
     this.targets.update((t) => ({ ...t, [account]: value }));
+  }
+
+  /** 沒選過：帳戶名稱裡有爸爸／媽媽的名字就是那個人，其他是共同帳戶 */
+  private guessPayer(account: string): PayerId {
+    const { dadName, momName } = this.settings.settings();
+    if (dadName && account.includes(dadName)) return 'dad';
+    if (momName && account.includes(momName)) return 'mom';
+    return 'shared';
+  }
+
+  protected payerOf(account: string): PayerId {
+    return this.payers()[account] ?? this.ui.importPayers()[account] ?? this.guessPayer(account);
+  }
+
+  protected payerHint(account: string): string {
+    if (this.payers()[account]) return '';
+    return this.ui.importPayers()[account] ? '上次選的' : '預設';
+  }
+
+  protected setPayer(account: string, payer: PayerId): void {
+    this.payers.update((p) => ({ ...p, [account]: payer }));
+  }
+
+  /** 要匯入的帳戶都設成同一個付款人時，亮起那顆按鈕 */
+  protected readonly allPayer = computed<PayerId | ''>(() => {
+    const ids = new Set(this.monthAccounts().filter((a) => this.target(a.name)).map((a) => this.payerOf(a.name)));
+    return ids.size === 1 ? [...ids][0] : '';
+  });
+
+  protected setAllPayers(payer: PayerId): void {
+    this.payers.update((p) => ({ ...p, ...Object.fromEntries(this.monthAccounts().map((a) => [a.name, payer])) }));
   }
 
   private readonly selected = computed(() => {
@@ -221,6 +270,7 @@ export class CsvImport {
       if (!rows.length) throw new Error('檔案裡沒有可以匯入的資料');
       this.rows.set(rows);
       this.targets.set({});
+      this.payers.set({});
       this.month.set(this.months()[0] ?? '');
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : '無法讀取這個檔案');
@@ -245,9 +295,15 @@ export class CsvImport {
   }
 
   protected run(): void {
-    const payer = this.payer();
     const resolved = this.resolveTargets();
-    const drafts = this.fresh().map((r) => ({ ...toDraft(r, payer), bookId: resolved.get(r.account || '（無帳戶）') }));
+    const drafts = this.fresh().map((r) => {
+      const account = r.account || '（無帳戶）';
+      return { ...toDraft(r, this.payerOf(account)), bookId: resolved.get(account) };
+    });
+    const remember = Object.fromEntries(
+      this.monthAccounts().filter((a) => this.target(a.name)).map((a) => [a.name, this.payerOf(a.name)]),
+    );
+    this.ui.importPayers.update((p) => ({ ...p, ...remember }));
     const n = this.ledger.addMany(drafts);
     const books = new Set(drafts.map((d) => d.bookId)).size;
     this.ui.notify(books > 1 ? `已匯入 ${n} 筆到 ${books} 本帳本` : `已匯入 ${n} 筆`);

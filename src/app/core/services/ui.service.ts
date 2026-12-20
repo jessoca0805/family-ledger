@@ -2,6 +2,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Transaction, TransactionDraft } from '../models/ledger';
 import { Issue, IssuePage, Reporter } from '../models/issue';
+import { PayerId } from '../models/family';
 
 export interface TxEditorState {
   /** 有值 = 編輯；沒有 = 新增 */
@@ -32,6 +33,8 @@ export class UiService {
   readonly issueFocus = signal<string | null>(null);
   /** 這台裝置上次選的「誰記的」 */
   readonly reporter = signal<Reporter | ''>(this.storage.load('ui-reporter', ''));
+  /** 匯入 CSV 時每個帳戶上次選的付款人；只存在這台裝置 */
+  readonly importPayers = signal<Record<string, PayerId>>(this.storage.load('ui-import-payers', {}));
   /** 記帳頁目前看的帳本（'all' = 全部）；只存在這台裝置 */
   readonly currentBook = signal<string>(this.storage.load('ui-current-book', 'all'));
   /** 上次記帳用的帳本，在「全部」記一筆時預先選好 */
@@ -46,6 +49,7 @@ export class UiService {
     effect(() => this.storage.save('ui-current-book', this.currentBook()));
     effect(() => this.storage.save('ui-last-book', this.lastBook()));
     effect(() => this.storage.save('ui-reporter', this.reporter()));
+    effect(() => this.storage.save('ui-import-payers', this.importPayers()));
   }
 
   openTxEditor(state: TxEditorState = {}): void {
