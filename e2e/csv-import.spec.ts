@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { acceptDialogs, expect, gotoMonth, modal, test } from './helpers';
+import { acceptDialogs, expect, gotoMonth, modal, readMonth, test } from './helpers';
 import type { Page } from '@playwright/test';
 
 const CSV = path.join(__dirname, 'fixtures', 'sample.csv');
@@ -38,6 +38,32 @@ test.describe('匯入 CSV', () => {
     await modal(page).getByRole('button', { name: /匯入 3 筆/ }).click();
     await expect(page.locator('.toast')).toContainText('已匯入 3 筆');
     await expect(page.locator('.book-tab', { hasText: '小孩' })).toBeVisible();
+  });
+
+  test('匯入後畫面自動跳到匯入的月份與帳本，看得到剛匯入的帳', async ({ page }) => {
+    await gotoMonth(page, '2026 年 12 月');
+    await page.locator('.book-tab', { hasText: '家庭帳本' }).click();
+    await openImport(page, '小孩');
+    await modal(page).getByRole('button', { name: /匯入 3 筆/ }).click();
+    await expect(modal(page)).toBeHidden();
+    await expect(modal(page)).toBeHidden();
+    await expect.poll(() => readMonth(page)).toBe('2026 年 11 月');
+    await expect(page.locator('.book-tab.on')).toContainText('小孩');
+    await expect(page.locator('.tx-row', { hasText: '外套' })).toBeVisible();
+
+  });
+
+  test('一次匯入到兩本帳本時，畫面切到「全部」', async ({ page }) => {
+    await gotoMonth(page, '2026 年 12 月');
+    await page.locator('.book-tab', { hasText: '家庭帳本' }).click();
+    await page.getByRole('button', { name: '📥 匯入 CSV' }).click();
+    await modal(page).locator('.file-pick input').setInputFiles(CSV);
+    await modal(page).getByRole('button', { name: /匯入 6 筆/ }).click();
+    await expect(modal(page)).toBeHidden();
+    await expect.poll(() => readMonth(page)).toBe('2026 年 11 月');
+    await expect(page.locator('.book-tab.on')).toContainText('全部');
+    await expect(page.locator('.tx-row', { hasText: '全聯' })).toBeVisible();
+    await expect(page.locator('.tx-row', { hasText: '外套' })).toBeVisible();
   });
 
   test('同一份再匯入一次，會全部略過', async ({ page }) => {

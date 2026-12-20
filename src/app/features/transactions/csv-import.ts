@@ -327,9 +327,12 @@ export class CsvImport {
       this.monthAccounts().filter((a) => this.target(a.name)).map((a) => [a.name, this.payerOf(a.name)]),
     );
     this.ui.importPayers.update((p) => ({ ...p, ...remember }));
-    const n = this.ledger.addMany(drafts);
-    const books = new Set(drafts.map((d) => d.bookId)).size;
-    this.ui.notify(books > 1 ? `已匯入 ${n} 筆到 ${books} 本帳本` : `已匯入 ${n} 筆`);
+    const added = this.ledger.addMany(drafts);
+    const books = [...new Set(added.map((t) => this.ledger.bookIdOf(t)))];
+    this.ui.notify(books.length > 1 ? `已匯入 ${added.length} 筆到 ${books.length} 本帳本` : `已匯入 ${added.length} 筆`);
+    // 畫面跳到匯入的月份（全部月份時跳到最新那個月）與帳本，並閃一下最新那筆
+    const latest = added.reduce((a, b) => (b.date > a.date ? b : a));
+    this.ui.markSaved(latest.id, latest.date, books.length === 1 ? books[0] : 'all');
     this.closed.emit();
   }
 
