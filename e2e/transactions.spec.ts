@@ -13,6 +13,18 @@ test.describe('記一筆', () => {
     await expect(row.locator('.tx-row__amount')).toContainText('1,234');
   });
 
+  test('收支摘要顏色：收入藍、支出紅，結餘負的紅、正的藍', async ({ page }) => {
+    const RED = 'rgb(192, 87, 58)';
+    const BLUE = 'rgb(47, 111, 174)';
+    const cell = (label: string) => page.locator('.summary-strip div', { hasText: label }).locator('b').first();
+    await addTx(page, { amount: '500', category: '買菜' });
+    await expect(cell('支出')).toHaveCSS('color', RED);
+    await expect(cell('結餘')).toHaveCSS('color', RED);
+    await addTx(page, { amount: '2000', category: '薪資', income: true });
+    await expect(cell('收入')).toHaveCSS('color', BLUE);
+    await expect(cell('結餘')).toHaveCSS('color', BLUE);
+  });
+
   test('金額欄位輸入時自動加千分位', async ({ page }) => {
     await page.getByRole('button', { name: '記一筆' }).click();
     const amount = modal(page).locator('input[name=amount]');

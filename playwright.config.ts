@@ -23,7 +23,7 @@ export default defineConfig({
   },
   projects: [
     { name: '電腦', testIgnore: /mobile\.spec/, use: { viewport: { width: 1280, height: 900 } } },
-    { name: '手機', testMatch: /(mobile|app)\.spec/, use: { ...devices['Pixel 7'], channel: 'chrome' } },
+    { name: '手機', testMatch: /(mobile|app|books)\.spec/, use: { ...devices['Pixel 7'], channel: 'chrome' } },
   ],
   webServer: {
     command: 'npm start -- --port 4200',

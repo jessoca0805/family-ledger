@@ -880,3 +880,22 @@ app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
 /* CSV 匯入：重複的帳在哪本帳本 */
 .import-dupes { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; background: var(--bg); border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; }
 .import-dupes__book { display: inline-block; margin: 0 0.4rem 0 0; padding: 0.05rem 0.5rem; border-radius: 8px; background: var(--paper); border: 1.5px solid var(--line); }
+
+/* 各帳本對照表：收入、支出、結餘 */
+.book-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.book-table th, .book-table td { padding: 0.45rem 0.3rem; text-align: right; font-weight: 400; white-space: nowrap; }
+.book-table thead th { color: var(--ink-soft); font-size: 0.8rem; border-bottom: 1.5px solid var(--line); }
+.book-table tbody tr + tr > * { border-top: 1px dashed var(--line); }
+.book-table th:first-child { text-align: left; width: 100%; }
+.book-table tfoot > tr > * { border-top: 1.5px solid var(--wood); padding-top: 0.55rem; }
+.book-table__name {
+  display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
+  border: 0; background: transparent; padding: 0.15rem 0.2rem; margin-left: -0.2rem; border-radius: 8px;
+  cursor: pointer; font: inherit; color: inherit; text-align: left;
+}
+.book-table__name:hover { background: var(--peach); }
+.book-table__none { color: #a8987f; }
+.book-table .income { color: var(--text-income); }
+.book-split--inline .book-table { margin-top: 0.4rem; }
+/* 支出、負的結餘：紅色 */
+.money-neg { color: var(--text-expense); }

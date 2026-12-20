@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { UiService } from '../../core/services/ui.service';
 import { Book, Transaction } from '../../core/models/ledger';
@@ -13,7 +14,7 @@ import { BookEditor } from './book-editor';
 
 @Component({
   selector: 'app-transactions-page',
-  imports: [PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
+  imports: [NgTemplateOutlet, PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
   template: `
     <header class="page-head">
       <h1>記帳本</h1>
@@ -49,23 +50,11 @@ import { BookEditor } from './book-editor';
     <div class="book-side">
     <section class="card summary-strip summary-strip--books">
       <div><small>收入</small><b class="income">{{ summary().income | twd }}</b></div>
-      <div><small>支出</small><b class="expense">{{ summary().expense | twd }}</b></div>
-      <div><small>結餘</small><b>{{ summary().balance | twd: true }}</b></div>
+      <div><small>支出</small><b class="money-neg">{{ summary().expense | twd }}</b></div>
+      <div><small>結餘</small><b [class.income]="summary().balance > 0" [class.money-neg]="summary().balance < 0">{{ summary().balance | twd: true }}</b></div>
       @if (showBooks()) {
-        <div class="book-split book-split--inline" aria-label="各帳本支出">
-          <span class="book-split__title">各帳本</span>
-          <div class="book-split__bar" aria-hidden="true">
-            @for (x of bookSplit(); track x.book.id) {
-              <i [style.width.%]="x.share" [style.background]="x.book.color"></i>
-            }
-          </div>
-          <div class="book-split__legend">
-            @for (x of bookSplit(); track x.book.id) {
-              <button type="button" class="book-split__item" (click)="selectBook(x.book.id)">
-                <i class="book-dot" [style.background]="x.book.color"></i>{{ x.book.name }} {{ x.expense | twd }}
-              </button>
-            }
-          </div>
+        <div class="book-split book-split--inline">
+          <ng-container [ngTemplateOutlet]="bookTable" [ngTemplateOutletContext]="{ total: false }" />
         </div>
       } @else {
         <div class="book-split book-split--inline" aria-label="花在哪裡">
@@ -91,21 +80,7 @@ import { BookEditor } from './book-editor';
     @if (showBooks()) {
       <section class="card book-breakdown" aria-label="各帳本">
         <h3 class="book-breakdown__title">各帳本</h3>
-        <div class="book-split__bar" aria-hidden="true">
-          @for (x of bookSplit(); track x.book.id) {
-            <i [style.width.%]="x.share" [style.background]="x.book.color"></i>
-          }
-        </div>
-        @for (x of bookSplit(); track x.book.id) {
-          <button type="button" class="tx-row book-breakdown__row" (click)="selectBook(x.book.id)">
-            <span class="tx-row__icon" [style.background]="x.book.color">{{ x.book.icon }}</span>
-            <span class="tx-row__main">
-              <span class="tx-row__title">{{ x.book.name }}</span>
-              <span class="tx-row__meta">{{ x.count }} 筆</span>
-            </span>
-            <span class="amt-expense">{{ x.expense | twd }}</span>
-          </button>
-        }
+        <ng-container [ngTemplateOutlet]="bookTable" [ngTemplateOutletContext]="{ total: true }" />
       </section>
     } @else {
       <section class="card book-breakdown" aria-label="花在哪裡">
@@ -147,6 +122,40 @@ import { BookEditor } from './book-editor';
     }
     </div>
     </div>
+
+    <!-- 各帳本對照表：收入、支出、結餘；點帳本名稱切到那本 -->
+    <ng-template #bookTable let-total="total">
+      <table class="book-table">
+        <caption class="visually-hidden">各帳本本月收入、支出與結餘</caption>
+        <thead>
+          <tr><th scope="col">帳本</th><th scope="col">收入</th><th scope="col">支出</th><th scope="col">結餘</th></tr>
+        </thead>
+        <tbody>
+          @for (x of bookSplit(); track x.book.id) {
+            <tr>
+              <th scope="row">
+                <button type="button" class="book-table__name" (click)="selectBook(x.book.id)" [attr.aria-label]="'看「' + x.book.name + '」'">
+                  <i class="book-dot" [style.background]="x.book.color"></i>{{ x.book.name }}
+                </button>
+              </th>
+              <td [class.income]="x.income" [class.book-table__none]="!x.income">{{ num(x.income) }}</td>
+              <td [class.money-neg]="x.expense" [class.book-table__none]="!x.expense">{{ num(x.expense) }}</td>
+              <td [class.income]="x.balance > 0" [class.money-neg]="x.balance < 0">{{ signed(x.balance) }}</td>
+            </tr>
+          }
+        </tbody>
+        @if (total) {
+          <tfoot>
+            <tr>
+              <th scope="row">合計</th>
+              <td class="income">{{ num(summary().income) }}</td>
+              <td [class.money-neg]="summary().expense">{{ num(summary().expense) }}</td>
+              <td [class.income]="summary().balance > 0" [class.money-neg]="summary().balance < 0">{{ signed(summary().balance) }}</td>
+            </tr>
+          </tfoot>
+        }
+      </table>
+    </ng-template>
   `,
 })
 export class TransactionsPage {
@@ -194,11 +203,21 @@ export class TransactionsPage {
         book,
         count: list.length,
         expense: list.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
+        income: list.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0),
       };
     });
-    const total = rows.reduce((s, r) => s + r.expense, 0) || 1;
-    return rows.map((r) => ({ ...r, share: (r.expense / total) * 100 }));
+    return rows.map((r) => ({ ...r, balance: r.income - r.expense }));
   });
+
+  /** 對照表的數字：0 顯示「—」 */
+  protected num(n: number): string {
+    return n ? n.toLocaleString('en-US') : '—';
+  }
+
+  /** 結餘：正數加 +、負數用 −、0 顯示 0 */
+  protected signed(n: number): string {
+    return n > 0 ? '+' + n.toLocaleString('en-US') : n < 0 ? '−' + (-n).toLocaleString('en-US') : '0';
+  }
 
   /** 「全部」且有兩本以上時顯示各帳本；其他時候顯示這本帳的分類 */
   protected readonly showBooks = computed(() => this.book() === 'all' && this.bookSplit().length > 1);

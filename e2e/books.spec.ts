@@ -70,7 +70,8 @@ test.describe('多本帳本', () => {
     await expect(page.locator('.tx-row', { hasText: '要刪掉的帳' })).toHaveCount(0);
   });
 
-  test('切換頁籤時，帳本區塊高度固定不跳動（電腦版）', async ({ page }) => {
+  test('切換頁籤時，帳本區塊高度固定不跳動（電腦版）', async ({ page }, info) => {
+    test.skip(info.project.name === '手機', '手機版不固定高度');
     await addBook(page, '汽車');
     await addTx(page, { amount: '100', category: '買菜', note: 'A', book: '家庭帳本' });
     const heights: number[] = [];
@@ -79,6 +80,23 @@ test.describe('多本帳本', () => {
       heights.push((await page.locator('.book-sheet').boundingBox())!.height);
     }
     expect(new Set(heights).size, `高度：${heights.join(', ')}`).toBe(1);
+  });
+
+  test('「全部」的各帳本對照表：收入、支出、結餘與合計，點帳本名稱會切過去', async ({ page }) => {
+    await addBook(page, '汽車');
+    await addTx(page, { amount: '50000', category: '薪資', income: true, book: '家庭帳本' });
+    await addTx(page, { amount: '12000', category: '買菜', book: '家庭帳本' });
+    await addTx(page, { amount: '1500', category: '交通', book: '汽車' });
+    await page.locator('.book-tab', { hasText: '全部' }).click();
+    const table = page.locator('.book-table:visible');
+    const row = (name: string) => table.locator('tbody tr', { hasText: name }).locator('td');
+    await expect(row('家庭帳本')).toHaveText(['50,000', '12,000', '+38,000']);
+    await expect(row('汽車')).toHaveText(['—', '1,500', '−1,500']);
+    if (await table.locator('tfoot').count()) {
+      await expect(table.locator('tfoot td')).toHaveText(['50,000', '13,500', '+36,500']);
+    }
+    await table.getByRole('button', { name: '看「汽車」' }).click();
+    await expect(page.locator('.book-tab.on')).toContainText('汽車');
   });
 
   test('設定頁也能刪除帳本', async ({ page }) => {
