@@ -1,5 +1,5 @@
 /** 測試時記下的問題，之後依紀錄優化 */
-export type IssueKind = 'bug' | 'ux' | 'idea';
+export type IssueKind = 'bug' | 'ux' | 'idea' | 'confused' | 'look';
 export type IssueStatus = 'open' | 'doing' | 'fixed';
 export type IssuePage = 'home' | 'transactions' | 'childcare' | 'reports' | 'settings';
 export type Reporter = 'dad' | 'mom';
@@ -29,10 +29,23 @@ export interface Todo {
   doneAt?: string;
 }
 
-export const ISSUE_KINDS: { id: IssueKind; label: string }[] = [
-  { id: 'bug', label: '壞掉了' },
-  { id: 'ux', label: '不好用' },
-  { id: 'idea', label: '想要有' },
+export interface IssueKindMeta {
+  id: IssueKind;
+  label: string;
+  icon: string;
+  /** 選類型時的說明 */
+  hint: string;
+  /** 選了這個類型後，標題框的例子 */
+  example: string;
+}
+
+/** 順序也是「依類型排序」的順序 */
+export const ISSUE_KINDS: IssueKindMeta[] = [
+  { id: 'bug', label: '壞掉了', icon: '🐞', hint: '按了沒反應、數字算錯、畫面跑掉', example: '例如：按儲存後沒有存進去' },
+  { id: 'ux', label: '不好用', icon: '😣', hint: '要按好幾次、按鈕太小、找不到', example: '例如：分類按鈕太小，常常按錯' },
+  { id: 'idea', label: '想要有', icon: '💡', hint: '希望多一個功能或設定', example: '例如：想要設定每月預算' },
+  { id: 'confused', label: '看不懂', icon: '❓', hint: '不知道這是什麼、要怎麼用', example: '例如：不知道「補助折抵」要填什麼' },
+  { id: 'look', label: '想更好看', icon: '✨', hint: '顏色、字體、排版、圖示', example: '例如：帳本標籤顏色太淡' },
 ];
 
 export const ISSUE_STATUSES: { id: IssueStatus; label: string }[] = [

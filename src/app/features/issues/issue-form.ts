@@ -7,6 +7,8 @@ import { SettingsStore } from '../../core/stores/settings.store';
 import { ISSUE_KINDS, ISSUE_PAGES, IssueKind, IssuePage, MAX_SHOTS, Reporter } from '../../core/models/issue';
 import { toScreenshot } from '../../core/utils/image';
 
+const DEFAULT_EXAMPLE = '例如：日曆超出對話框';
+
 /** 記一個問題／編輯問題：只有標題必填；截圖可選檔或直接貼上 */
 @Component({
   selector: 'app-issue-form',
@@ -46,7 +48,7 @@ import { toScreenshot } from '../../core/utils/image';
             <label class="field">
               <span>一句話說是什麼問題 *</span>
               <input type="text" maxlength="60" [value]="title()" [class.input--error]="showError() && !title().trim()"
-                (input)="title.set($any($event.target).value)" (keydown.enter)="save()" placeholder="例如：日曆超出對話框" />
+                (input)="title.set($any($event.target).value)" (keydown.enter)="save()" [placeholder]="example()" />
               @if (showError() && !title().trim()) {
                 <span class="form-error" role="alert">先寫一句話，才知道是什麼問題喔</span>
               }
@@ -57,7 +59,13 @@ import { toScreenshot } from '../../core/utils/image';
               <div class="issue-kinds" role="radiogroup" aria-label="問題類型">
                 @for (k of kinds; track k.id) {
                   <button type="button" role="radio" class="issue-kind issue-kind--{{ k.id }}" [class.on]="kind() === k.id"
-                    [attr.aria-checked]="kind() === k.id" (click)="kind.set(kind() === k.id ? '' : k.id)">{{ k.label }}</button>
+                    [attr.aria-checked]="kind() === k.id" (click)="kind.set(kind() === k.id ? '' : k.id)">
+                    <span class="issue-kind__icon" aria-hidden="true">{{ k.icon }}</span>
+                    <span class="issue-kind__text">
+                      <b>{{ k.label }}</b>
+                      <span class="issue-kind__hint">{{ k.hint }}</span>
+                    </span>
+                  </button>
                 }
               </div>
             </fieldset>
@@ -121,7 +129,6 @@ import { toScreenshot } from '../../core/utils/image';
                 <button type="button" class="btn btn--ghost btn--small danger" (click)="view.set('delete')">🗑️ 刪除這個問題</button>
               }
               <span class="spacer"></span>
-              <button type="button" class="btn btn--ghost" (click)="tryClose()">取消</button>
               <button type="button" class="btn btn--primary" [class.btn--off]="!title().trim()"
                 [attr.aria-disabled]="!title().trim()" (click)="save()">{{ editing() ? '儲存' : '記下來' }}</button>
             </div>
@@ -156,6 +163,8 @@ export class IssueForm implements OnInit {
   protected readonly error = signal('');
 
   protected readonly editing = computed(() => !!this.state().issue);
+  /** 標題框的例子跟著選的類型換 */
+  protected readonly example = computed(() => ISSUE_KINDS.find((k) => k.id === this.kind())?.example ?? DEFAULT_EXAMPLE);
   protected readonly todoCount = computed(() => {
     const id = this.state().issue?.id;
     return id ? this.store.todosOf(id).length : 0;

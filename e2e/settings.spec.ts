@@ -35,7 +35,7 @@ test.describe('設定', () => {
     await expect(page.getByText('這個月還沒有紀錄')).toBeVisible();
 
     await page.goto('/issues');
-    await page.getByRole('button', { name: /^全部/ }).click();
+    await page.getByRole('group', { name: '狀態篩選' }).getByRole('button', { name: /^全部/ }).click();
     await expect(page.locator('.issue-item', { hasText: '保留我' })).toBeVisible();
   });
 

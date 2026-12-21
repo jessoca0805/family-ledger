@@ -4,8 +4,11 @@ import { UiService } from '../../core/services/ui.service';
 import { IssuesStore } from '../../core/stores/issues.store';
 import { SettingsStore } from '../../core/stores/settings.store';
 import { Issue, ISSUE_KINDS, ISSUE_PAGES, ISSUE_STATUSES, IssueStatus, Todo } from '../../core/models/issue';
+import {
+  filterIssues, highlight, ISSUE_SORTS, IssueSort, KindFilter, pageOf, paginate, sortIssues, StatusFilter,
+} from './issue-list';
 
-type Filter = IssueStatus | 'all';
+type Filter = StatusFilter;
 
 /** 測試回報：左邊問題清單、右邊內容與待辦（手機上點開才看內容） */
 @Component({
@@ -25,35 +28,90 @@ type Filter = IssueStatus | 'all';
     </div>
 
     @if (tab() === 'issues') {
-      <div class="issue-sheet" [class.issue-sheet--detail]="!!openId()">
-        <section class="issue-list" aria-label="問題清單">
-          <div class="chip-row">
-            @for (f of filters(); track f.id) {
-              <button type="button" class="chip chip--small" [class.on]="filter() === f.id" (click)="setFilter(f.id)">
-                {{ f.label }}{{ f.id === 'all' ? '' : ' ' + f.count }}
+      <section class="issue-filters" [class.issue-filters--away]="!!openId()" aria-label="篩選">
+        <label class="issue-search">
+          <span aria-hidden="true">🔍</span>
+          <span class="visually-hidden">搜尋問題</span>
+          <input type="search" [value]="q()" (input)="setQuery($any($event.target).value)"
+            placeholder="搜尋標題或內容，例如「鍵盤」「補助」" />
+          @if (q()) {
+            <button type="button" class="issue-search__clear" (click)="setQuery('')" aria-label="清除搜尋">✕</button>
+          }
+        </label>
+
+        <div class="issue-filter-row">
+          <span class="issue-filter-row__label">類型</span>
+          <div class="chip-row" role="group" aria-label="類型篩選">
+            @for (k of kindFilters(); track k.id) {
+              <button type="button" class="chip chip--small issue-kind-chip" [class.on]="kind() === k.id"
+                [attr.aria-pressed]="kind() === k.id" (click)="setKind(k.id)">
+                <span aria-hidden="true">{{ k.icon }}</span> {{ k.label }} <b>{{ k.count }}</b>
               </button>
             }
           </div>
+        </div>
 
-          @for (i of shown(); track i.id) {
+        <div class="issue-filter-row">
+          <span class="issue-filter-row__label">狀態</span>
+          <div class="issue-seg" role="group" aria-label="狀態篩選">
+            @for (f of filters(); track f.id) {
+              <button type="button" [class.on]="filter() === f.id" [attr.aria-pressed]="filter() === f.id"
+                (click)="setFilter(f.id)">{{ f.label }} {{ f.count }}</button>
+            }
+          </div>
+        </div>
+      </section>
+
+      <div class="issue-sheet" [class.issue-sheet--detail]="!!openId()">
+        <section class="issue-list" aria-label="問題清單">
+          <div class="issue-list__bar">
+            <span class="muted small">{{ paged().range }}</span>
+            <div class="issue-list__sort">
+              <span class="muted small">排序</span>
+              <div class="issue-seg issue-seg--small" role="group" aria-label="排序">
+                @for (o of sorts; track o.id) {
+                  <button type="button" [class.on]="sort() === o.id" [attr.aria-pressed]="sort() === o.id"
+                    (click)="setSort(o.id)">{{ o.label }}</button>
+                }
+              </div>
+            </div>
+          </div>
+
+          @for (i of paged().items; track i.id) {
             <button type="button" class="issue-item" [class.on]="current()?.id === i.id" [class.issue-item--fixed]="i.status === 'fixed'"
               [class.tx-flash]="flashId() === i.id" [attr.data-issue-id]="i.id" (click)="select(i.id)">
               <span class="issue-item__title">
-                @if (i.status === 'fixed') { <span aria-hidden="true">✅</span> }
-                @else { <span class="issue-tag issue-tag--{{ i.kind }}">{{ kindLabel(i) }}</span> }
-                <span class="issue-item__text">{{ i.title }}</span>
+                <span class="issue-tag issue-tag--{{ i.kind }}">{{ kindLabel(i) }}</span>
+                <span class="issue-item__text">@for (p of parts(i.title); track $index) {<span [class.issue-hit]="p.hit">{{ p.text }}</span>}</span>
               </span>
-              <span class="issue-item__meta">{{ metaLine(i) }}</span>
+              <span class="issue-item__meta">
+                <span class="issue-item__status issue-item__status--{{ i.status }}">{{ statusLabel(i) }}</span>
+                {{ metaLine(i) }}
+              </span>
             </button>
           } @empty {
             <div class="empty">
-              @if (store.issues().length) {
-                <p>這裡沒有問題 🎉</p>
-              } @else {
+              @if (!store.issues().length) {
                 <p>還沒有記錄任何問題</p>
                 <p class="small">測試時看到怪怪的地方，按右上角 🐞 就能記下來</p>
+              } @else if (q().trim() || kind() !== 'all') {
+                <p>找不到符合的問題</p>
+                <button type="button" class="btn btn--ghost btn--small" (click)="resetFilters()">清除所有篩選</button>
+              } @else {
+                <p>這裡沒有問題 🎉</p>
               }
             </div>
+          }
+
+          @if (paged().pages > 1) {
+            <nav class="issue-pager" aria-label="分頁">
+              <button type="button" [disabled]="paged().page === 1" (click)="goPage(paged().page - 1)" aria-label="上一頁">‹</button>
+              @for (n of pageNumbers(); track n) {
+                <button type="button" [class.on]="paged().page === n" [attr.aria-current]="paged().page === n ? 'page' : null"
+                  [attr.aria-label]="'第 ' + n + ' 頁'" (click)="goPage(n)">{{ n }}</button>
+              }
+              <button type="button" [disabled]="paged().page === paged().pages" (click)="goPage(paged().page + 1)" aria-label="下一頁">›</button>
+            </nav>
           }
         </section>
 
@@ -191,6 +249,12 @@ export class IssuesPage {
   protected readonly statuses = ISSUE_STATUSES;
   protected readonly tab = signal<'issues' | 'todos'>('issues');
   protected readonly filter = signal<Filter>('open');
+  protected readonly sorts = ISSUE_SORTS;
+  protected readonly q = signal('');
+  protected readonly kind = signal<KindFilter>('all');
+  protected readonly sort = signal<IssueSort>('new');
+  /** 清單第幾頁（從 1 開始） */
+  protected readonly pageNo = signal(1);
   /** 使用者點開的問題（手機上有值才顯示內容） */
   protected readonly openId = signal<string | null>(null);
   protected readonly flashId = signal('');
@@ -202,23 +266,37 @@ export class IssuesPage {
   private readonly wide = signal(matchMedia('(min-width: 760px)').matches);
 
   protected readonly unresolved = computed(() => this.store.issues().filter((i) => i.status !== 'fixed').length);
+
+  /** 搜尋字和類型篩過的（還沒套狀態） */
+  private readonly searched = computed(() => filterIssues(this.store.issues(), { q: this.q(), kind: this.kind(), status: 'all' }));
+  /** 狀態的數字跟著搜尋字和類型走 */
   protected readonly filters = computed(() => {
-    const list = this.store.issues();
+    const list = this.searched();
     return [
-      ...ISSUE_STATUSES.map((s) => ({ id: s.id as Filter, label: s.label, count: list.filter((i) => i.status === s.id).length })),
       { id: 'all' as Filter, label: '全部', count: list.length },
+      ...ISSUE_STATUSES.map((s) => ({ id: s.id as Filter, label: s.label, count: list.filter((i) => i.status === s.id).length })),
     ];
   });
-  protected readonly shown = computed(() => {
-    const f = this.filter();
-    return f === 'all' ? this.store.issues() : this.store.issues().filter((i) => i.status === f);
+  /** 類型的數字跟著搜尋字和狀態走 */
+  protected readonly kindFilters = computed(() => {
+    const list = filterIssues(this.store.issues(), { q: this.q(), kind: 'all', status: this.filter() });
+    return [
+      { id: 'all' as KindFilter, icon: '📋', label: '全部', count: list.length },
+      ...ISSUE_KINDS.map((k) => ({ id: k.id as KindFilter, icon: k.icon, label: k.label, count: list.filter((i) => i.kind === k.id).length })),
+    ];
   });
-  /** 右邊顯示的問題：點開的那筆；寬螢幕沒點時顯示清單第一筆 */
+  /** 篩選＋排序後的完整清單 */
+  protected readonly shown = computed(() =>
+    sortIssues(filterIssues(this.searched(), { q: '', kind: 'all', status: this.filter() }), this.sort()),
+  );
+  protected readonly paged = computed(() => paginate(this.shown(), this.pageNo()));
+  protected readonly pageNumbers = computed(() => Array.from({ length: this.paged().pages }, (_, n) => n + 1));
+  /** 右邊顯示的問題：點開的那筆；寬螢幕沒點時顯示這一頁第一筆 */
   protected readonly current = computed(() => {
     const id = this.openId();
     const picked = id ? this.store.issue(id) : undefined;
     if (picked) return picked;
-    return this.wide() ? (this.shown()[0] ?? null) : null;
+    return this.wide() ? (this.paged().items[0] ?? null) : null;
   });
   protected readonly currentTodos = computed(() => {
     const i = this.current();
@@ -250,7 +328,13 @@ export class IssuesPage {
     if (!issue) return;
     this.tab.set('issues');
     this.filter.set(issue.status);
+    // 被搜尋字或類型擋住的話，先放開，才看得到它
+    if (!filterIssues([issue], { q: this.q(), kind: this.kind(), status: 'all' }).length) {
+      this.q.set('');
+      this.kind.set('all');
+    }
     this.openId.set(id);
+    this.reveal(id);
     this.flashId.set(id);
     clearTimeout(this.flashTimer);
     this.flashTimer = setTimeout(() => this.flashId.set(''), 1800);
@@ -264,7 +348,47 @@ export class IssuesPage {
 
   protected setFilter(f: Filter): void {
     this.filter.set(f);
+    this.restart();
+  }
+
+  protected setKind(k: KindFilter): void {
+    this.kind.set(k);
+    this.restart();
+  }
+
+  protected setQuery(q: string): void {
+    this.q.set(q);
+    this.restart();
+  }
+
+  /** 換排序：篩選不動，回到第 1 頁 */
+  protected setSort(s: IssueSort): void {
+    this.sort.set(s);
+    this.restart();
+  }
+
+  protected resetFilters(): void {
+    this.q.set('');
+    this.kind.set('all');
+    this.filter.set('all');
+    this.restart();
+  }
+
+  protected goPage(n: number): void {
+    this.pageNo.set(n);
     if (this.wide()) this.openId.set(null);
+    document.querySelector('.issue-list')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  /** 篩選、搜尋、排序變了：回到第 1 頁，寬螢幕改顯示第一筆 */
+  private restart(): void {
+    this.pageNo.set(1);
+    if (this.wide()) this.openId.set(null);
+  }
+
+  /** 翻到這一筆所在的那一頁 */
+  private reveal(id: string): void {
+    this.pageNo.set(pageOf(this.shown(), (i) => i.id === id));
   }
 
   /** 改狀態後跟著切到那個分類，選起來的問題不會從清單消失 */
@@ -272,6 +396,15 @@ export class IssuesPage {
     this.store.setStatus(i.id, status);
     if (this.filter() !== 'all') this.filter.set(status);
     this.openId.set(i.id);
+    this.reveal(i.id);
+  }
+
+  protected parts(text: string) {
+    return highlight(text, this.q());
+  }
+
+  protected statusLabel(i: Issue): string {
+    return ISSUE_STATUSES.find((s) => s.id === i.status)?.label ?? '';
   }
 
   protected markFixed(i: Issue): void {
@@ -310,7 +443,8 @@ export class IssuesPage {
   }
 
   protected kindLabel(i: Issue): string {
-    return ISSUE_KINDS.find((k) => k.id === i.kind)?.label ?? '';
+    const k = ISSUE_KINDS.find((x) => x.id === i.kind);
+    return k ? `${k.icon} ${k.label}` : '';
   }
 
   protected pageIcon(i: Issue): string {
