@@ -1,11 +1,29 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { SettingsStore } from '../../core/stores/settings.store';
-import { currentMonth, dayInMonth, monthLabel, monthOf } from '../../core/utils/date';
+import { currentMonth, dayInMonth, monthLabel, monthOf, todayStr } from '../../core/utils/date';
 import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { HBarList } from '../../shared/components/hbar-list';
 import { Mascot } from '../../shared/components/mascot';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
+import { cutOptions, YearMode, YearWindow } from './year-compare';
+import { YearsReport } from './years-report';
+
+type ReportView = 'month' | 'year' | 'span';
+const VIEWS: { id: ReportView; label: string }[] = [
+  { id: 'month', label: '月' },
+  { id: 'year', label: '年' },
+  { id: 'span', label: '跨年' },
+];
+const RANGES = [
+  { id: 3, label: '近 3 年' },
+  { id: 5, label: '近 5 年' },
+  { id: 0, label: '全部' },
+];
+const MODES: { id: YearMode; label: string }[] = [
+  { id: 'full', label: '全年' },
+  { id: 'ytd', label: '同期' },
+];
 
 interface Bar {
   key: string;
@@ -20,22 +38,47 @@ interface Bar {
 
 @Component({
   selector: 'app-reports-page',
-  imports: [PeriodSwitcher, HBarList, Mascot, TwdPipe],
+  imports: [PeriodSwitcher, HBarList, Mascot, TwdPipe, YearsReport],
   template: `
-    <header class="page-head toggle-head">
+    <header class="page-head report-head">
       <h1>報表</h1>
-      <div class="page-head__actions">
-        @if (view() === 'month') {
-          <app-period-switcher mode="month" [(value)]="month" />
-        } @else {
-          <app-period-switcher mode="year" [(value)]="year" />
+      <div class="segmented report-views" role="group" aria-label="報表範圍">
+        @for (v of views; track v.id) {
+          <button type="button" [class.on]="view() === v.id" [attr.aria-pressed]="view() === v.id" (click)="view.set(v.id)">{{ v.label }}</button>
         }
-        <div class="segmented view-toggle" role="group" aria-label="報表範圍">
-          <button type="button" [class.on]="view() === 'year'" [attr.aria-pressed]="view() === 'year'" (click)="view.set('year')">年</button>
-          <button type="button" [class.on]="view() === 'month'" [attr.aria-pressed]="view() === 'month'" (click)="view.set('month')">月</button>
-        </div>
       </div>
     </header>
+
+    <!-- 第二排永遠在同一個位置：月、年是 ‹ › 切換；跨年是比較幾年、全年／同期 -->
+    <div class="report-period">
+      <div class="report-period__bar">
+        @if (view() === 'month') {
+          <app-period-switcher mode="month" [(value)]="month" />
+        } @else if (view() === 'year') {
+          <app-period-switcher mode="year" [(value)]="year" />
+        } @else {
+          <div class="report-period__group" role="group" aria-label="比較幾年">
+            @for (r of ranges; track r.id) {
+              <button type="button" [class.on]="range() === r.id" [attr.aria-pressed]="range() === r.id" (click)="range.set(r.id)">{{ r.label }}</button>
+            }
+          </div>
+          <span class="report-period__sep" aria-hidden="true"></span>
+          <div class="report-period__group" role="group" aria-label="比較方式">
+            @for (m of modes; track m.id) {
+              <button type="button" [class.on]="mode() === m.id" [attr.aria-pressed]="mode() === m.id" (click)="mode.set(m.id)">{{ m.label }}</button>
+            }
+          </div>
+          @if (mode() === 'ytd' && cuts().length > 1) {
+            <label class="report-period__cut">算到
+              <select [value]="cutId()" (change)="cutId.set($any($event.target).value)" aria-label="每年都算到哪一天">
+                @for (c of cuts(); track c.id) { <option [value]="c.id" [selected]="c.id === cutId()">{{ c.label }}</option> }
+              </select>
+            </label>
+          }
+        }
+      </div>
+      <p class="report-period__range">顯示：{{ rangeText() }}</p>
+    </div>
 
     @if (ledger.books().length > 1) {
       <div class="chip-row report-books" role="radiogroup" aria-label="看哪本帳本">
@@ -47,6 +90,9 @@ interface Bar {
       </div>
     }
 
+    @if (view() === 'span') {
+      <app-years-report [list]="bookTx()" [window]="yearWindow()" [range]="range()" [today]="today" [cutShort]="cut().short" />
+    } @else {
     <section class="stat-grid">
       <article class="stat card tone-mint"><small>{{ unit() }}收入</small><b>{{ summary().income | twd }}</b></article>
       <article class="stat card tone-peach"><small>{{ unit() }}支出</small><b>{{ summary().expense | twd }}</b></article>
@@ -164,6 +210,7 @@ interface Bar {
         <p class="muted small">共同帳戶當月支出 {{ split().sharedAccount | twd }}</p>
       </section>
     </div>
+    }
   `,
 })
 export class ReportsPage {
@@ -172,9 +219,39 @@ export class ReportsPage {
 
   protected readonly s = this.settings.settings;
   protected readonly monthLabel = monthLabel;
-  protected readonly view = signal<'month' | 'year'>('month');
+  protected readonly views = VIEWS;
+  protected readonly ranges = RANGES;
+  protected readonly modes = MODES;
+  protected readonly view = signal<ReportView>('month');
   /** 'all' = 全部帳本 */
   protected readonly book = signal('all');
+
+  /** 跨年：比較幾年（0 = 全部）、全年／同期、同期算到哪一天 */
+  protected readonly today = todayStr();
+  protected readonly range = signal(0);
+  protected readonly mode = signal<YearMode>('full');
+  protected readonly cuts = computed(() => cutOptions(this.today));
+  protected readonly cutId = signal('today');
+  protected readonly cut = computed(() => this.cuts().find((c) => c.id === this.cutId()) ?? this.cuts()[0]);
+  protected readonly yearWindow = computed<YearWindow>(() => ({ mode: this.mode(), cut: this.cut().cut }));
+  protected readonly bookTx = computed(() => this.ledger.inBook(this.ledger.transactions(), this.book()));
+
+  /** 第二排下面的小字：現在顯示的是哪一段時間 */
+  protected readonly rangeText = computed(() => {
+    const t = this.today;
+    const endOf = (month: string) => (month === monthOf(t) ? t : dayInMonth(month, 31));
+    const slash = (d: string) => `${Number(d.slice(0, 4))}/${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+    if (this.view() === 'month') return `${slash(`${this.month()}-01`)}–${slash(endOf(this.month())).slice(5)}`;
+    if (this.view() === 'year') {
+      const y = this.year();
+      return `${y}/1/1–${y === t.slice(0, 4) ? slash(t).slice(5) : '12/31'}`;
+    }
+    const years = [...new Set(this.bookTx().map((x) => Number(x.date.slice(0, 4))))].sort((a, b) => b - a);
+    if (!years.length) return '還沒有紀錄';
+    const shown = this.range() ? years.slice(0, this.range()) : years;
+    const span = shown.length > 1 ? `${shown[shown.length - 1]}–${shown[0]}，共 ${shown.length} 年` : `${shown[0]} 年`;
+    return this.mode() === 'ytd' ? `${span}，每年都只算 ${this.cut().short}` : span;
+  });
 
   /** 「全部」時比較各帳本支出 */
   protected readonly bookRows = computed(() => {
