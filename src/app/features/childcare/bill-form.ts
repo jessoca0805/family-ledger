@@ -148,7 +148,9 @@ export class BillForm implements OnInit {
       },
       b?.id,
     );
-    this.ui.notify(b?.status === 'paid' ? '帳單已更新，帳本金額也同步了 ✨' : '帳單已儲存 🏫');
+    this.ui.notify(
+      b?.status !== 'paid' ? '帳單已儲存 🏫' : b.linked ? '帳單已更新（帳本裡連到的那筆沒有改）' : '帳單已更新，帳本金額也同步了 ✨',
+    );
     this.closed.emit();
   }
 }

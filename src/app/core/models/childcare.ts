@@ -21,12 +21,14 @@ export interface ChildcareBill {
   status: BillStatus;
   paidDate?: string;
   paidBy?: PayerId;
-  /** 繳費後在帳本中自動建立的支出 */
+  /** 繳費後在帳本中自動建立的支出，或連到的那筆 */
   transactionId?: string;
+  /** true = 連到帳本裡原本就有的那筆（自己記的或匯入的）：帳單改金額、取消已繳、刪除時都不動它 */
+  linked?: boolean;
   note: string;
 }
 
-export type ChildcareBillDraft = Omit<ChildcareBill, 'id' | 'status' | 'paidDate' | 'paidBy' | 'transactionId'>;
+export type ChildcareBillDraft = Omit<ChildcareBill, 'id' | 'status' | 'paidDate' | 'paidBy' | 'transactionId' | 'linked'>;
 
 /** 補助類型 id：內建類型或使用者自訂（custom-xxx） */
 export type SubsidyKind = string;

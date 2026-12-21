@@ -10,6 +10,8 @@ import {
   Subsidy,
 } from '../../core/models/childcare';
 import { DAYCARE_TYPE_LABEL, PayerId } from '../../core/models/family';
+import { Transaction } from '../../core/models/ledger';
+import { LedgerStore } from '../../core/stores/ledger.store';
 import { babyAgeText, currentMonth, monthLabel, todayStr, weekdayLabel } from '../../core/utils/date';
 import { PeriodSwitcher } from '../../shared/components/period-switcher';
 import { Mascot } from '../../shared/components/mascot';
@@ -25,6 +27,8 @@ interface SettleDialog {
   id: string;
   title: string;
   amount: number;
+  /** 帳本裡可能已經記過的那幾筆（只有帳單） */
+  matches: Transaction[];
 }
 
 @Component({
@@ -118,7 +122,7 @@ interface SettleDialog {
             @if (bill.status === 'unpaid') {
               <button type="button" class="btn btn--primary btn--small" (click)="openSettle('bill', bill)">繳費</button>
             } @else {
-              <span class="muted">{{ bill.paidDate }} 已記入帳本</span>
+              <span class="muted">{{ bill.paidDate }} {{ bill.linked ? '已連到帳本裡的那筆' : '已記入帳本' }}</span>
               <button type="button" class="btn btn--ghost btn--small" (click)="undoBill(bill)">取消已繳</button>
             }
             <span class="spacer"></span>
@@ -172,19 +176,63 @@ interface SettleDialog {
       <app-modal [title]="d.mode === 'bill' ? '登記繳費' : '登記入帳'" (closed)="settle.set(null)">
         <div class="form">
           <p class="settle-summary">{{ d.title }}<b>{{ d.amount | twd }}</b></p>
-          <div class="field">
-            <span>{{ d.mode === 'bill' ? '繳費日期' : '入帳日期' }}</span>
-            <app-date-picker [(value)]="settleDate" [label]="d.mode === 'bill' ? '繳費日期' : '入帳日期'" />
-          </div>
-          <fieldset class="field">
-            <legend>{{ d.mode === 'bill' ? '誰付的' : '匯入誰的帳戶' }}</legend>
-            <div class="chip-row">
-              @for (p of settings.payerOptions(); track p.id) {
-                <button type="button" class="chip" [class.on]="settlePayer() === p.id" (click)="settlePayer.set(p.id)">{{ p.label }}</button>
-              }
+          @if (d.matches.length) {
+            <fieldset class="field">
+              <legend>帳本裡好像已經記過了</legend>
+              <div class="settle-matches" role="radiogroup" aria-label="要用帳本裡的哪一筆">
+                @for (t of d.matches; track t.id) {
+                  <button type="button" role="radio" class="settle-match" [class.on]="settleChoice() === t.id"
+                    [attr.aria-checked]="settleChoice() === t.id" (click)="settleChoice.set(t.id)">
+                    <span class="settle-match__text">
+                      <b>用這筆</b>
+                      <span class="muted small">{{ shortDate(t.date) }}・{{ bookLabel(t) }}・{{ settings.payerLabel(t.payer) }}付</span>
+                      @if (t.note) { <span class="settle-match__note">{{ t.note }}</span> }
+                    </span>
+                    <b class="settle-match__amount">{{ t.amount | twd }}</b>
+                  </button>
+                }
+                <button type="button" role="radio" class="settle-match" [class.on]="settleChoice() === 'new'"
+                  [attr.aria-checked]="settleChoice() === 'new'" (click)="settleChoice.set('new')">
+                  <span class="settle-match__text"><b>不是，另外新增一筆</b></span>
+                </button>
+              </div>
+            </fieldset>
+          }
+          @if (d.mode === 'subsidy' || settleChoice() === 'new') {
+            <div class="field">
+              <span>{{ d.mode === 'bill' ? '繳費日期' : '入帳日期' }}</span>
+              <app-date-picker [(value)]="settleDate" [label]="d.mode === 'bill' ? '繳費日期' : '入帳日期'" />
             </div>
-          </fieldset>
-          <p class="hint">會自動在記帳本新增一筆{{ d.mode === 'bill' ? '「托嬰費」支出' : '「育兒補助」收入' }}。</p>
+            <fieldset class="field">
+              <legend>{{ d.mode === 'bill' ? '誰付的' : '匯入誰的帳戶' }}</legend>
+              <div class="chip-row">
+                @for (p of settings.payerOptions(); track p.id) {
+                  <button type="button" class="chip" [class.on]="settlePayer() === p.id" (click)="settlePayer.set(p.id)">{{ p.label }}</button>
+                }
+              </div>
+            </fieldset>
+            @if (d.mode === 'bill' && ledger.books().length > 1) {
+              <fieldset class="field">
+                <legend>記到哪本帳本</legend>
+                <div class="chip-row" role="radiogroup" aria-label="記到哪本帳本">
+                  @for (b of ledger.books(); track b.id) {
+                    <button type="button" class="chip" role="radio" [class.on]="settleBook() === b.id" [attr.aria-checked]="settleBook() === b.id"
+                      [style.--book-color]="b.color" (click)="settleBook.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+                  }
+                </div>
+              </fieldset>
+            }
+            @if (d.mode === 'bill') {
+              <p class="hint">會在「{{ ledger.book(settleBook()).name }}」新增一筆「托嬰費」支出，下次繳費也會預設記到這本。</p>
+            } @else {
+              <p class="hint">會自動在記帳本新增一筆「育兒補助」收入。</p>
+            }
+          } @else if (chosenMatch(d); as t) {
+            <p class="hint">
+              不會再新增，帳單會標成已繳，連到帳本裡 {{ shortDate(t.date) }} 那筆。
+              @if (t.amount !== d.amount) { <br />⚠️ 那筆是 {{ t.amount | twd }}，和帳單的 {{ d.amount | twd }} 不一樣，確認是同一筆再選。 }
+            </p>
+          }
           <div class="form-actions">
             <span class="spacer"></span>
             <button type="button" class="btn btn--ghost" (click)="settle.set(null)">取消</button>
@@ -221,6 +269,10 @@ export class ChildcarePage {
   protected readonly settle = signal<SettleDialog | null>(null);
   protected readonly settleDate = signal(todayStr());
   protected readonly settlePayer = signal<PayerId>('shared');
+  /** 帳單繳費：'new' = 新增一筆；否則是要連過去的那筆 id */
+  protected readonly settleChoice = signal<string>('new');
+  protected readonly settleBook = signal('');
+  protected readonly ledger = inject(LedgerStore);
 
   protected readonly typeLabel = computed(() => DAYCARE_TYPE_LABEL[this.s().daycare.type]);
   protected readonly age = computed(() => babyAgeText(this.s().babyBirthday));
@@ -279,17 +331,44 @@ export class ChildcarePage {
     this.settlePayer.set(mode === 'bill' ? 'shared' : owner === 'dad' ? 'dad' : 'mom');
     if (mode === 'bill') {
       const b = item as ChildcareBill;
-      this.settle.set({ mode, id: b.id, title: `${this.monthNo(b.month)} 月托嬰費`, amount: billNet(b) });
+      const amount = billNet(b);
+      const matches = this.store.billMatches(b.id);
+      // 金額一樣的那筆八成就是了，先幫忙選好；不一樣就預設新增，讓人自己決定
+      this.settleChoice.set(matches[0]?.amount === amount ? matches[0].id : 'new');
+      this.settleBook.set(this.store.defaultBillBook());
+      this.settle.set({ mode, id: b.id, title: `${this.monthNo(b.month)} 月托嬰費`, amount, matches });
     } else {
       const s = item as Subsidy;
-      this.settle.set({ mode, id: s.id, title: s.title, amount: s.amount });
+      this.settle.set({ mode, id: s.id, title: s.title, amount: s.amount, matches: [] });
     }
+  }
+
+  protected chosenMatch(d: SettleDialog): Transaction | undefined {
+    return d.matches.find((t) => t.id === this.settleChoice());
+  }
+
+  protected bookLabel(t: Transaction): string {
+    const b = this.ledger.book(this.ledger.bookIdOf(t));
+    return `${b.icon} ${b.name}`;
+  }
+
+  protected shortDate(date: string): string {
+    return date.slice(5).replace('-', '/');
   }
 
   protected confirmSettle(d: SettleDialog): void {
     if (d.mode === 'bill') {
-      this.store.payBill(d.id, this.settleDate(), this.settlePayer());
-      this.ui.notify('繳費完成，已記入帳本 🧾');
+      const match = this.chosenMatch(d);
+      if (match) {
+        this.store.linkBill(d.id, match.id);
+        this.ui.notify('已連到帳本裡的那筆，不會重複記 🔗');
+      } else {
+        const book = this.settleBook();
+        this.store.payBill(d.id, this.settleDate(), this.settlePayer(), book);
+        // 記住這次選的帳本，下次繳費預設記到這本
+        if (book !== this.s().childcareBookId) this.settings.update({ childcareBookId: book });
+        this.ui.notify(`繳費完成，已記入「${this.ledger.book(book).name}」🧾`);
+      }
     } else {
       this.store.receiveSubsidy(d.id, this.settleDate(), this.settlePayer());
       this.ui.notify('補助入帳囉！🎉');
@@ -298,11 +377,13 @@ export class ChildcarePage {
   }
 
   protected undoBill(bill: ChildcareBill): void {
-    if (confirm('取消已繳，並刪除帳本中對應的支出？')) this.store.unpayBill(bill.id);
+    const msg = bill.linked ? '取消已繳？（帳本裡原本那筆會留著）' : '取消已繳，並刪除帳本中對應的支出？';
+    if (confirm(msg)) this.store.unpayBill(bill.id);
   }
 
   protected deleteBill(bill: ChildcareBill): void {
-    const extra = bill.status === 'paid' ? '（帳本中的支出也會一併刪除）' : '';
+    const extra =
+      bill.status !== 'paid' ? '' : bill.linked ? '（帳本裡原本那筆會留著）' : '（帳本中的支出也會一併刪除）';
     if (confirm(`確定刪除 ${this.monthNo(bill.month)} 月帳單？${extra}`)) this.store.removeBill(bill.id);
   }
 

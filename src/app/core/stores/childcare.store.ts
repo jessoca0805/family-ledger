@@ -17,7 +17,8 @@ import {
   SUBSIDY_KINDS,
 } from '../models/childcare';
 import { PayerId } from '../models/family';
-import { dayInMonth, todayStr, uid } from '../utils/date';
+import { Transaction } from '../models/ledger';
+import { dayInMonth, shiftMonth, todayStr, uid } from '../utils/date';
 
 export interface ChildcareYearStats {
   gross: number;
@@ -95,7 +96,7 @@ export class ChildcareStore {
     }
     this.billState.update((list) => list.map((b) => (b.id === id ? { ...b, ...draft } : b)));
     const bill = this.billState().find((b) => b.id === id);
-    if (bill?.transactionId) {
+    if (bill?.transactionId && !bill.linked) {
       this.ledger.update(bill.transactionId, {
         amount: billNet(bill),
         note: this.billNote(bill),
@@ -118,7 +119,8 @@ export class ChildcareStore {
     return true;
   }
 
-  payBill(id: string, paidDate: string, paidBy: PayerId): void {
+  /** 繳費：在指定帳本新增一筆托嬰費支出（沒指定 → 設定裡的托嬰帳本） */
+  payBill(id: string, paidDate: string, paidBy: PayerId, bookId?: string): void {
     const bill = this.billState().find((b) => b.id === id);
     if (!bill || bill.status === 'paid') return;
     const tx = this.ledger.add({
@@ -130,26 +132,78 @@ export class ChildcareStore {
       beneficiary: 'baby',
       note: this.billNote(bill),
       source: { kind: 'childcare-bill', refId: bill.id },
-      bookId: this.ledger.book(this.settingsStore.settings().childcareBookId || undefined).id,
+      bookId: this.ledger.book(bookId || this.settingsStore.settings().childcareBookId || undefined).id,
     });
-    this.patchBill(id, { status: 'paid', paidDate, paidBy, transactionId: tx.id });
+    this.patchBill(id, { status: 'paid', paidDate, paidBy, transactionId: tx.id, linked: undefined });
   }
 
+  /** 繳費：帳本裡已經記過了，帳單直接連到那筆，不再新增 */
+  linkBill(id: string, txId: string): void {
+    const bill = this.billState().find((b) => b.id === id);
+    const tx = this.ledger.transactions().find((t) => t.id === txId);
+    if (!bill || bill.status === 'paid' || !tx) return;
+    this.patchBill(id, { status: 'paid', paidDate: tx.date, paidBy: tx.payer, transactionId: tx.id, linked: true });
+  }
+
+  /**
+   * 帳本裡可能就是這張帳單的支出：自己記的（不是托育自動產生）、還沒連到別張帳單、
+   * 托嬰費分類或備註有托嬰／托育／保母／學費，日期在帳單月份的前後一個月內。
+   * 金額越接近的排越前面，一樣接近時日期離繳費期限近的排前面。
+   */
+  billMatches(id: string): Transaction[] {
+    const bill = this.billState().find((b) => b.id === id);
+    if (!bill) return [];
+    const taken = new Set(this.billState().filter((b) => b.transactionId).map((b) => b.transactionId));
+    const from = `${shiftMonth(bill.month, -1)}-01`;
+    const to = `${shiftMonth(bill.month, 1)}-31`;
+    const net = billNet(bill);
+    const days = (d: string) => Math.abs(Date.parse(d) - Date.parse(bill.dueDate || `${bill.month}-01`));
+    return this.ledger
+      .transactions()
+      .filter(
+        (t) =>
+          t.type === 'expense' &&
+          !t.source &&
+          !taken.has(t.id) &&
+          t.date >= from &&
+          t.date <= to &&
+          (t.categoryId === DAYCARE_CATEGORY_ID || /托嬰|托育|保母|學費/.test(t.note)),
+      )
+      .sort((a, b) => Math.abs(a.amount - net) - Math.abs(b.amount - net) || days(a.date) - days(b.date))
+      .slice(0, 3);
+  }
+
+  /** 繳費視窗預設的帳本：設定選過的 → 自己記托嬰費最多的那本 → 第一本 */
+  defaultBillBook(): string {
+    const set = this.settingsStore.settings().childcareBookId;
+    if (set && this.ledger.books().some((b) => b.id === set)) return set;
+    const counts = new Map<string, number>();
+    for (const t of this.ledger.transactions()) {
+      if (t.categoryId !== DAYCARE_CATEGORY_ID || t.source) continue;
+      const book = this.ledger.bookIdOf(t);
+      counts.set(book, (counts.get(book) ?? 0) + 1);
+    }
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top ? top[0] : this.ledger.books()[0].id;
+  }
+
+  /** 取消已繳：自動建立的那筆會刪掉；連到的那筆是自己記的，留著 */
   unpayBill(id: string): void {
     const bill = this.billState().find((b) => b.id === id);
     if (!bill) return;
-    if (bill.transactionId) this.ledger.remove(bill.transactionId);
+    if (bill.transactionId && !bill.linked) this.ledger.remove(bill.transactionId);
     this.patchBill(id, {
       status: 'unpaid',
       paidDate: undefined,
       paidBy: undefined,
       transactionId: undefined,
+      linked: undefined,
     });
   }
 
   removeBill(id: string): void {
     const bill = this.billState().find((b) => b.id === id);
-    if (bill?.transactionId) this.ledger.remove(bill.transactionId);
+    if (bill?.transactionId && !bill.linked) this.ledger.remove(bill.transactionId);
     this.billState.update((list) => list.filter((b) => b.id !== id));
   }
 

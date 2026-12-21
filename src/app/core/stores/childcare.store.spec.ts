@@ -52,6 +52,58 @@ describe('ChildcareStore', () => {
     expect(store.bills()[0].status).toBe('unpaid');
   });
 
+  describe('繳費時帳本裡已經記過', () => {
+    const own = (patch: Partial<Parameters<LedgerStore['add']>[0]> = {}) =>
+      ledger.add({
+        date: '2026-03-04', type: 'expense', amount: 6500, categoryId: DAYCARE_CATEGORY_ID,
+        payer: 'mom', beneficiary: 'baby', note: '3 月學費', ...patch,
+      });
+
+    it('找得到自己記的那筆，金額越接近排越前面；太久以前、別的分類、自動產生的都不算', () => {
+      const bill = addBill();
+      const near = own({ amount: 6000, date: '2026-03-02' });
+      const exact = own({ date: '2026-03-20' });
+      own({ date: '2025-12-04' }); // 太早
+      own({ categoryId: 'groceries', note: '買菜' }); // 別的分類
+      const byNote = own({ categoryId: 'baby-other', note: '保母費', amount: 100 });
+      expect(store.billMatches(bill.id).map((t) => t.id)).toEqual([exact.id, near.id, byNote.id]);
+    });
+
+    it('連到那筆：不新增、標成已繳；取消已繳或刪帳單時那筆留著', () => {
+      const bill = addBill();
+      const mine = own({ payer: 'dad' });
+      store.linkBill(bill.id, mine.id);
+
+      expect(ledger.transactions().length).toBe(1);
+      expect(store.bills()[0]).toMatchObject({ status: 'paid', paidDate: '2026-03-04', paidBy: 'dad', transactionId: mine.id, linked: true });
+      // 已經連過的不會再被別張帳單找到
+      expect(store.billMatches(bill.id)).toEqual([]);
+
+      store.saveBill({ ...store.bills()[0], subsidyOffset: 10000 }, bill.id);
+      expect(ledger.transactions()[0]).toMatchObject({ amount: 6500, note: '3 月學費' });
+
+      store.unpayBill(bill.id);
+      expect(ledger.transactions().length).toBe(1);
+      expect(store.bills()[0].linked).toBeUndefined();
+
+      store.linkBill(bill.id, mine.id);
+      store.removeBill(bill.id);
+      expect(ledger.transactions().map((t) => t.id)).toEqual([mine.id]);
+    });
+
+    it('繳費可以指定帳本；預設是設定選的，沒設定就用自己記托嬰費最多的那本', () => {
+      const kid = ledger.addBook({ name: '寶寶', icon: '🧸', color: '#dbe8f3' });
+      expect(store.defaultBillBook()).toBe(ledger.books()[0].id);
+      own({ bookId: kid.id, date: '2026-01-04' });
+      expect(store.defaultBillBook()).toBe(kid.id);
+
+      const bill = addBill();
+      store.payBill(bill.id, '2026-03-04', 'mom', kid.id);
+      const auto = ledger.transactions().find((t) => t.source)!;
+      expect(auto.bookId).toBe(kid.id);
+    });
+  });
+
   it('receiving a subsidy creates income', () => {
     store.saveSubsidy(
       { kind: 'parenting-allowance', title: '育兒津貼', period: '2026-11', startDate: '2026-11-15', amount: 5000, status: 'approved', note: '' },

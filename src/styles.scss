@@ -450,6 +450,16 @@ input[type='range'] { accent-color: var(--leaf-deep); }
 
 .settle-summary { display: flex; justify-content: space-between; align-items: baseline; background: #f8e7b5; padding: 0.7rem 1rem; border-radius: var(--radius-sm); }
 .settle-summary b { font-size: 1.4rem; }
+.settle-matches { display: flex; flex-direction: column; gap: 0.45rem; }
+.settle-match {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; cursor: pointer; color: inherit;
+  padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 2px solid var(--line); background: var(--paper);
+}
+.settle-match:hover { background: var(--peach); }
+.settle-match.on { border-color: var(--wood); background: var(--honey); }
+.settle-match__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.settle-match__note { font-size: 0.85rem; overflow-wrap: anywhere; }
+.settle-match__amount { flex: none; font-size: 1.05rem; }
 
 /* ── Charts ──────────────────────────────── */
 .tooltip {
