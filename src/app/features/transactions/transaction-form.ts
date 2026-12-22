@@ -6,14 +6,16 @@ import { MoneyInput } from '../../shared/directives/money-input';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService, TxEditorState } from '../../core/services/ui.service';
-import { BABY_GROUP, CATEGORY_ICONS, categoryById } from '../../core/data/categories';
+import { BABY_GROUP, categoryById } from '../../core/data/categories';
 import { TxType } from '../../core/models/ledger';
 import { BeneficiaryId, PayerId } from '../../core/models/family';
 import { todayStr } from '../../core/utils/date';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
+import { IconPicker } from '../../shared/components/icon-picker';
 
 @Component({
   selector: 'app-transaction-form',
-  imports: [Modal, FormsModule, MoneyInput, DatePicker],
+  imports: [EmojiIcon, IconPicker, Modal, FormsModule, MoneyInput, DatePicker],
   template: `
     <app-modal [title]="state().tx ? '編輯這筆帳' : '記一筆'" (closed)="closed.emit()">
       <form class="form" (ngSubmit)="save()">
@@ -24,7 +26,7 @@ import { todayStr } from '../../core/utils/date';
             <div class="chip-row" role="radiogroup" aria-label="帳本">
               @for (b of ledger.books(); track b.id) {
                 <button type="button" class="chip" role="radio" [class.on]="bookId() === b.id" [class.chip--need]="!bookId()"
-                  [attr.aria-checked]="bookId() === b.id" [style.--book-color]="b.color" (click)="bookId.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+                  [attr.aria-checked]="bookId() === b.id" [style.--book-color]="b.color" (click)="bookId.set(b.id)"><app-emoji [icon]="b.icon" /> {{ b.name }}</button>
               }
             </div>
           </fieldset>
@@ -70,7 +72,7 @@ import { todayStr } from '../../core/utils/date';
                   <button type="button" class="cat-chip" [class.on]="!managing() && categoryId() === c.id"
                     [class.is-editing]="managing() && catEdit() === 'edit' && editingId() === c.id"
                     (click)="managing() ? startEditCat(c.id) : pickCategory(c.id)">
-                    <span class="cat-chip__icon">{{ c.icon }}</span>{{ c.name }}
+                    <span class="cat-chip__icon"><app-emoji [icon]="c.icon" /></span>{{ c.name }}
                   </button>
                   @if (managing()) {
                     <button type="button" class="cat-chip__del" (click)="removeCat(c.id)" [attr.aria-label]="'刪除分類 ' + c.name">✕</button>
@@ -112,12 +114,7 @@ import { todayStr } from '../../core/utils/date';
                   }
                 </div>
               }
-              <div class="icon-pick" role="radiogroup" aria-label="分類圖示">
-                @for (ic of icons; track ic) {
-                  <button type="button" class="icon-pick__btn" role="radio" [class.on]="catIcon() === ic"
-                    [attr.aria-checked]="catIcon() === ic" (click)="catIcon.set(ic)">{{ ic }}</button>
-                }
-              </div>
+              <app-icon-picker [value]="catIcon()" label="分類圖示" [compact]="true" (picked)="catIcon.set($event)" />
               <div class="account-edit__actions">
                 <button type="button" class="btn btn--primary btn--small" (click)="confirmCat()">{{ catEdit() === 'add' ? '加入' : '儲存' }}</button>
                 <button type="button" class="btn btn--ghost btn--small" (click)="catEdit.set('none')">取消</button>
@@ -200,7 +197,6 @@ export class TransactionForm implements OnInit {
   protected readonly catName = signal('');
   protected readonly catIcon = signal('📦');
   protected readonly catGroup = signal('');
-  protected readonly icons = CATEGORY_ICONS;
   /** 管理模式：可刪除分類／群組、新增群組 */
   protected readonly managing = signal(false);
   protected readonly editingId = signal('');
@@ -288,10 +284,12 @@ export class TransactionForm implements OnInit {
     const name = this.catName().trim();
     if (!name) return;
     if (this.catEdit() === 'add') {
+      this.ui.rememberIcon(this.catIcon());
       const cat = this.ledger.addCategory({ name, icon: this.catIcon(), type: this.type(), group: this.catGroup() });
       this.pickCategory(cat.id);
       this.ui.notify('已新增分類 ✨');
     } else {
+      this.ui.rememberIcon(this.catIcon());
       this.ledger.editCategory(this.editingId(), name, this.catIcon());
       this.ui.notify('分類已更新');
     }

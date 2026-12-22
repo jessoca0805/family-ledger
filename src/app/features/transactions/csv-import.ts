@@ -9,10 +9,11 @@ import { PayerId } from '../../core/models/family';
 import { Transaction } from '../../core/models/ledger';
 import { accountOf, ImportRow, readLedgerCsv, toDraft, txKey } from '../../core/utils/csv-import';
 import { monthLabel, monthOf } from '../../core/utils/date';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 
 @Component({
   selector: 'app-csv-import',
-  imports: [Modal, TwdPipe],
+  imports: [EmojiIcon, Modal, TwdPipe],
   template: `
     <app-modal title="匯入 CSV" [fixed]="true" (closed)="closed.emit()">
       <div class="form">
@@ -94,7 +95,7 @@ import { monthLabel, monthOf } from '../../core/utils/date';
             <div class="import-dupes">
               <p class="small">
                 已經在：
-                @for (b of dupeBooks(); track b.id) { <span class="import-dupes__book">{{ b.icon }} {{ b.name }} {{ b.count }} 筆</span> }
+                @for (b of dupeBooks(); track b.id) { <span class="import-dupes__book"><app-emoji [icon]="b.icon" /> {{ b.name }} {{ b.count }} 筆</span> }
               </p>
               @if (misplaced().length) {
                 <p class="small muted">其中 {{ misplaced().length }} 筆不在這次要匯入的帳本裡（例如之前刪除帳本時，帳被搬到了別本）。</p>
@@ -109,7 +110,7 @@ import { monthLabel, monthOf } from '../../core/utils/date';
             @for (r of fresh().slice(0, 50); track $index) {
               <li>
                 <span class="muted">{{ r.date.slice(5).replace('-', '/') }}</span>
-                <span>{{ cat(r.categoryId).icon }} {{ r.note || cat(r.categoryId).name }}</span>
+                <span><app-emoji [icon]="cat(r.categoryId).icon" /> {{ r.note || cat(r.categoryId).name }}</span>
                 <span class="muted import-preview__src">{{ r.source }}</span>
                 <b [class.income]="r.type === 'income'">{{ r.amount | twd }}</b>
               </li>

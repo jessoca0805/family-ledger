@@ -4,11 +4,13 @@ import { LedgerStore } from '../../core/stores/ledger.store';
 import { UiService } from '../../core/services/ui.service';
 import { Book, BOOK_COLORS, BOOK_ICONS } from '../../core/models/ledger';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
+import { IconPicker } from '../../shared/components/icon-picker';
 
 /** 新增／編輯帳本；編輯時可調整順序或刪除（刪除時選擇帳目搬走或一起刪） */
 @Component({
   selector: 'app-book-editor',
-  imports: [Modal, TwdPipe],
+  imports: [Modal, TwdPipe, EmojiIcon, IconPicker],
   template: `
     @if (!deleting()) {
       <app-modal [title]="book() ? '編輯帳本' : '新增帳本'" (closed)="closed.emit()">
@@ -21,12 +23,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 
           <fieldset class="field">
             <legend>圖示</legend>
-            <div class="icon-pick" role="radiogroup" aria-label="帳本圖示">
-              @for (ic of icons; track ic) {
-                <button type="button" class="icon-pick__btn" role="radio" [class.on]="icon() === ic"
-                  [attr.aria-checked]="icon() === ic" (click)="icon.set(ic)">{{ ic }}</button>
-              }
-            </div>
+            <app-icon-picker [value]="icon()" label="帳本圖示" (picked)="icon.set($event)" />
           </fieldset>
 
           <fieldset class="field">
@@ -40,7 +37,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
           </fieldset>
 
           <div class="book-preview" [style.background]="color()">
-            <span class="book-preview__icon">{{ icon() }}</span>
+            <span class="book-preview__icon"><app-emoji [icon]="icon()" /></span>
             <span class="book-preview__name">{{ name().trim() || '帳本名稱' }}<small>{{ count() }} 筆</small></span>
           </div>
 
@@ -83,7 +80,7 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
               @if (mode() === 'move') {
                 <div class="chip-row delete-book__targets">
                   @for (o of others(); track o.id) {
-                    <button type="button" class="chip chip--small" [class.on]="moveTo() === o.id" (click)="moveTo.set(o.id)">{{ o.icon }} {{ o.name }}</button>
+                    <button type="button" class="chip chip--small" [class.on]="moveTo() === o.id" (click)="moveTo.set(o.id)"><app-emoji [icon]="o.icon" /> {{ o.name }}</button>
                   }
                 </div>
               }
@@ -121,7 +118,6 @@ export class BookEditor implements OnInit {
   protected readonly ledger = inject(LedgerStore);
   private readonly ui = inject(UiService);
 
-  protected readonly icons = BOOK_ICONS;
   protected readonly colors = BOOK_COLORS;
 
   protected readonly name = signal('');
@@ -165,6 +161,7 @@ export class BookEditor implements OnInit {
     if (this.ledger.books().some((x) => x.name === name && x.id !== b?.id)) {
       return this.error.set('已經有同名的帳本囉');
     }
+    this.ui.rememberIcon(this.icon());
     if (b) {
       this.ledger.updateBook(b.id, { name, icon: this.icon(), color: this.color() });
       this.ui.notify('帳本已更新');

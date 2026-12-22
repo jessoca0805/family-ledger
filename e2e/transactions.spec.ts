@@ -75,12 +75,17 @@ test.describe('記一筆', () => {
     const m = modal(page);
     await m.locator('.cat-chip--add', { hasText: '新增分類' }).click();
     await m.getByLabel('分類名稱').fill('寵物飼料');
+    // 用 OpenMoji 選圖示：搜尋「寵物」選狗
+    await m.locator('.cat-editor').getByLabel('搜尋圖示').fill('寵物');
+    await m.locator('.cat-editor').getByRole('radio', { name: '狗', exact: true }).click();
     await m.locator('.cat-editor').getByRole('button', { name: '加入' }).click();
     await expect(m.locator('.cat-chip', { hasText: '寵物飼料' })).toBeVisible();
+    await expect(m.locator('.cat-chip', { hasText: '寵物飼料' }).locator('img')).toHaveAttribute('src', 'openmoji/1F436.svg');
     await m.locator('input[name=amount]').fill('699');
     await m.locator('.cat-chip', { hasText: '寵物飼料' }).click();
     await m.getByRole('button', { name: '儲存', exact: true }).click();
     await expect(page.locator('.tx-row', { hasText: '寵物飼料' })).toBeVisible();
+    await expect(page.locator('.tx-row', { hasText: '寵物飼料' }).locator('.tx-row__icon img')).toHaveAttribute('src', 'openmoji/1F436.svg');
 
     await page.getByRole('button', { name: '記一筆' }).click();
     await m.getByRole('button', { name: '⚙️ 管理分類' }).click();

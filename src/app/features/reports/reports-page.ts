@@ -8,6 +8,7 @@ import { Mascot } from '../../shared/components/mascot';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { cutOptions, YearMode, YearWindow } from './year-compare';
 import { YearsReport } from './years-report';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 
 type ReportView = 'month' | 'year' | 'span';
 const VIEWS: { id: ReportView; label: string }[] = [
@@ -38,7 +39,7 @@ interface Bar {
 
 @Component({
   selector: 'app-reports-page',
-  imports: [PeriodSwitcher, HBarList, Mascot, TwdPipe, YearsReport],
+  imports: [EmojiIcon, PeriodSwitcher, HBarList, Mascot, TwdPipe, YearsReport],
   template: `
     <header class="page-head report-head">
       <h1>報表</h1>
@@ -85,7 +86,7 @@ interface Bar {
         <button type="button" class="chip" role="radio" [class.on]="book() === 'all'" [attr.aria-checked]="book() === 'all'" (click)="book.set('all')">📚 全部</button>
         @for (b of ledger.books(); track b.id) {
           <button type="button" class="chip" role="radio" [class.on]="book() === b.id" [attr.aria-checked]="book() === b.id"
-            [style.--book-color]="b.color" (click)="book.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+            [style.--book-color]="b.color" (click)="book.set(b.id)"><app-emoji [icon]="b.icon" /> {{ b.name }}</button>
         }
       </div>
     }

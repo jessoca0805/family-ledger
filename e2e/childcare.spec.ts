@@ -106,8 +106,12 @@ test.describe('托育', () => {
     const m = modal(page);
     await m.locator('.cat-chip--add').click();
     await m.getByLabel('類型名稱').fill('市府加碼');
+    // 用 OpenMoji 選圖示：分類「錢」裡的銀行
+    await m.getByRole('tab', { name: '錢' }).click();
+    await m.getByRole('radio', { name: '銀行', exact: true }).click();
     await m.getByRole('button', { name: /^加入$|^新增$/ }).first().click();
     await expect(m.locator('.cat-chip', { hasText: '市府加碼' })).toBeVisible();
+    await expect(m.locator('.cat-chip', { hasText: '市府加碼' }).locator('img')).toHaveAttribute('src', 'openmoji/1F3E6.svg');
 
     await m.getByRole('button', { name: '＋ 新增帳戶' }).click();
     await m.getByLabel('銀行名稱').fill('郵局');

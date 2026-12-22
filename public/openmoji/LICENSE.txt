@@ -1,0 +1,3 @@
+OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0
+https://openmoji.org  https://creativecommons.org/licenses/by-sa/4.0/
+帳本圖示的 SVG 檔取自 openmoji@15.1.0（color/svg），未修改。

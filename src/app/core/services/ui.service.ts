@@ -33,6 +33,8 @@ export class UiService {
   readonly issueFocus = signal<string | null>(null);
   /** 這台裝置上次選的「誰記的」 */
   readonly reporter = signal<Reporter | ''>(this.storage.load('ui-reporter', ''));
+  /** 最近用過的圖示（帳本、分類、補助類型共用）；只存在這台裝置 */
+  readonly recentIcons = signal<string[]>(this.storage.load('ui-recent-icons', []));
   /** 匯入 CSV 時每個帳戶上次選的付款人；只存在這台裝置 */
   readonly importPayers = signal<Record<string, PayerId>>(this.storage.load('ui-import-payers', {}));
   /** 記帳頁目前看的帳本（'all' = 全部）；只存在這台裝置 */
@@ -50,6 +52,7 @@ export class UiService {
     effect(() => this.storage.save('ui-last-book', this.lastBook()));
     effect(() => this.storage.save('ui-reporter', this.reporter()));
     effect(() => this.storage.save('ui-import-payers', this.importPayers()));
+    effect(() => this.storage.save('ui-recent-icons', this.recentIcons()));
   }
 
   openTxEditor(state: TxEditorState = {}): void {
@@ -66,6 +69,11 @@ export class UiService {
 
   closeIssueEditor(): void {
     this.issueEditor.set(null);
+  }
+
+  /** 存檔時記住用過的圖示，選圖示時排在「最近用過」 */
+  rememberIcon(icon: string): void {
+    this.recentIcons.update((list) => [icon, ...list.filter((x) => x !== icon)].slice(0, 8));
   }
 
   markSaved(id: string, date: string, bookId: string): void {

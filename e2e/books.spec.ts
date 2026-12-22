@@ -19,6 +19,43 @@ test.describe('多本帳本', () => {
     await expect(page.locator('.tx-row', { hasText: '加油' })).toHaveCount(0);
   });
 
+  test('帳本圖示：用 OpenMoji，可以搜尋、篩分類，並記得最近用過的', async ({ page }) => {
+    await page.locator('.book-tab--add').click();
+    const m = modal(page);
+    await m.getByPlaceholder(/例如：共同包/).fill('汽車');
+    // 分類
+    await m.getByRole('tab', { name: '動物植物' }).click();
+    await expect(m.getByRole('radio', { name: '狗', exact: true })).toBeVisible();
+    await expect(m.getByRole('radio', { name: '汽車', exact: true })).toHaveCount(0);
+    // 搜尋
+    await m.getByLabel('搜尋圖示').fill('車');
+    await expect(m.getByRole('radio', { name: '機車', exact: true })).toBeVisible();
+    await m.getByRole('radio', { name: '汽車', exact: true }).click();
+    await expect(m.locator('.book-preview img')).toHaveAttribute('src', 'openmoji/1F697.svg');
+    await m.getByLabel('搜尋圖示').fill('恐龍');
+    await expect(m.locator('.icon-picker__empty')).toContainText('找不到「恐龍」');
+    await m.getByRole('button', { name: '建立帳本' }).click();
+    await expect(m).toBeHidden();
+
+    // 頁籤顯示圖示，而且圖片真的載入了
+    const img = page.locator('.book-tab', { hasText: '汽車' }).locator('img');
+    await expect(img).toHaveAttribute('src', 'openmoji/1F697.svg');
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+
+    // 再新增一本：最近用過出現汽車
+    await page.locator('.book-tab--add').click();
+    await expect(m.getByRole('button', { name: '最近用過：汽車' })).toBeVisible();
+  });
+
+  test('每個帳本圖示的 SVG 檔都在網站上', async ({ page }) => {
+    const { ICON_LIST, openmojiSrc } = await import('../src/app/core/data/icons');
+    for (const i of ICON_LIST) {
+      const res = await page.request.get('/' + openmojiSrc(i.emoji));
+      expect(res.ok(), i.name).toBe(true);
+      expect(await res.text(), i.name).toContain('<svg');
+    }
+  });
+
   test('同名帳本不能重複建立', async ({ page }) => {
     await addBook(page, '旅遊');
     await page.locator('.book-tab--add').click();

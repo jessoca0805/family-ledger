@@ -1,4 +1,6 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
+import { IconPicker } from '../../shared/components/icon-picker';
 import { DatePicker } from '../../shared/components/date-picker';
 import { Modal } from '../../shared/components/modal';
 import { ChildcareStore } from '../../core/stores/childcare.store';
@@ -7,7 +9,6 @@ import {
   AccountOwner,
   BANK_SUGGESTIONS,
   Subsidy,
-  SUBSIDY_ICONS,
   SubsidyKind,
 } from '../../core/models/childcare';
 import { MoneyInput } from '../../shared/directives/money-input';
@@ -17,7 +18,7 @@ type KindEdit = 'none' | 'add' | 'rename';
 
 @Component({
   selector: 'app-subsidy-form',
-  imports: [Modal, MoneyInput, DatePicker],
+  imports: [Modal, MoneyInput, DatePicker, EmojiIcon, IconPicker],
   template: `
     <app-modal [title]="subsidy() ? '編輯補助' : '新增補助／津貼'" (closed)="closed.emit()">
       <div class="form">
@@ -26,7 +27,7 @@ type KindEdit = 'none' | 'add' | 'rename';
           <div class="chip-grid">
             @for (k of kinds(); track k.id) {
               <button type="button" class="cat-chip" [class.on]="kind() === k.id" (click)="pickKind(k.id)">
-                <span class="cat-chip__icon">{{ k.icon }}</span>{{ k.label }}
+                <span class="cat-chip__icon"><app-emoji [icon]="k.icon" /></span>{{ k.label }}
               </button>
             }
             <button type="button" class="cat-chip cat-chip--add" [class.on]="kindEdit() === 'add'" (click)="startAdd()">
@@ -35,12 +36,7 @@ type KindEdit = 'none' | 'add' | 'rename';
           </div>
 
           @if (kindEdit() !== 'none') {
-            <div class="icon-pick" role="radiogroup" aria-label="類型圖示">
-              @for (ic of icons; track ic) {
-                <button type="button" class="icon-pick__btn" role="radio" [class.on]="kindIcon() === ic"
-                  [attr.aria-checked]="kindIcon() === ic" (click)="kindIcon.set(ic)">{{ ic }}</button>
-              }
-            </div>
+            <app-icon-picker [value]="kindIcon()" label="類型圖示" [compact]="true" (picked)="kindIcon.set($event)" />
             <div class="kind-edit">
               <input
                 type="text"
@@ -151,7 +147,6 @@ export class SubsidyForm implements OnInit {
   protected readonly kindEdit = signal<KindEdit>('none');
   protected readonly kindDraft = signal('');
   protected readonly kindIcon = signal('✨');
-  protected readonly icons = SUBSIDY_ICONS;
 
   protected readonly accountId = signal('');
   protected readonly addingAccount = signal(false);
@@ -199,9 +194,11 @@ export class SubsidyForm implements OnInit {
     const label = this.kindDraft().trim();
     if (!label) return;
     if (this.kindEdit() === 'add') {
+      this.ui.rememberIcon(this.kindIcon());
       this.kind.set(this.store.addKind(label, this.kindIcon()).id);
       this.ui.notify('已新增類型 ✨');
     } else {
+      this.ui.rememberIcon(this.kindIcon());
       this.store.renameKind(this.kind(), label, this.kindIcon());
       this.ui.notify('類型已更新');
     }

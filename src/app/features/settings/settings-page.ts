@@ -11,6 +11,7 @@ import { SyncService } from '../../core/sync/sync.service';
 import { UiService } from '../../core/services/ui.service';
 import { buildSampleData } from '../../core/data/sample-data';
 import { DAYCARE_TYPE_LABEL, DaycareType, FamilySettings } from '../../core/models/family';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 
 type MemberId = 'dad' | 'mom' | 'baby';
 type CropTarget = MemberId | 'ledger';
@@ -22,7 +23,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor, PhotoCropper],
+  imports: [EmojiIcon, FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor, PhotoCropper],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -165,7 +166,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
             <div class="chip-row" role="radiogroup" aria-label="托嬰費記到哪本帳本">
               @for (b of ledger.books(); track b.id) {
                 <button type="button" class="chip" role="radio" [class.on]="childcareBook() === b.id" [attr.aria-checked]="childcareBook() === b.id"
-                  [style.--book-color]="b.color" (click)="draft.childcareBookId = b.id">{{ b.icon }} {{ b.name }}</button>
+                  [style.--book-color]="b.color" (click)="draft.childcareBookId = b.id"><app-emoji [icon]="b.icon" /> {{ b.name }}</button>
               }
             </div>
           </fieldset>
@@ -185,7 +186,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
         @for (b of ledger.books(); track b.id) {
           <div class="book-list__row">
             <button type="button" class="tx-row" (click)="bookEdit.set({ book: b })">
-              <span class="tx-row__icon" [style.background]="b.color">{{ b.icon }}</span>
+              <span class="tx-row__icon" [style.background]="b.color"><app-emoji [icon]="b.icon" /></span>
               <span class="tx-row__main">
                 <span class="tx-row__title">{{ b.name }}</span>
                 <span class="tx-row__meta">{{ ledger.bookCount(b.id) }} 筆</span>
@@ -222,6 +223,11 @@ import { MoneyInput } from '../../shared/directives/money-input';
         <button type="button" class="btn btn--ghost danger" (click)="clearAll()">🗑️ 清除全部</button>
       </div>
     </section>
+
+    <p class="credits muted small">
+      帳本圖示來自 <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>，
+      採用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> 授權。
+    </p>
   `,
 })
 export class SettingsPage implements OnInit {

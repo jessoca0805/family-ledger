@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 import { Router } from '@angular/router';
 import { Transaction } from '../../core/models/ledger';
 import { categoryById } from '../../core/data/categories';
@@ -9,10 +10,10 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 
 @Component({
   selector: 'app-tx-row',
-  imports: [TwdPipe],
+  imports: [EmojiIcon, TwdPipe],
   template: `
     <button type="button" class="tx-row" (click)="open()">
-      <span class="tx-row__icon" [class]="'tone-' + tone()">{{ category().icon }}</span>
+      <span class="tx-row__icon" [class]="'tone-' + tone()"><app-emoji [icon]="category().icon" /></span>
       <span class="tx-row__main">
         <span class="tx-row__title">
           {{ tx().note || category().name }}

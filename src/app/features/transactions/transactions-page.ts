@@ -11,10 +11,11 @@ import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import { TxRow } from './tx-row';
 import { CsvImport } from './csv-import';
 import { BookEditor } from './book-editor';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 
 @Component({
   selector: 'app-transactions-page',
-  imports: [NgTemplateOutlet, PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
+  imports: [EmojiIcon, NgTemplateOutlet, PeriodSwitcher, Mascot, TwdPipe, TxRow, CsvImport, BookEditor],
   template: `
     <header class="page-head">
       <h1>記帳本</h1>
@@ -37,7 +38,7 @@ import { BookEditor } from './book-editor';
         <button type="button" class="book-tab" role="tab" [class.on]="book() === b.id" [attr.aria-selected]="book() === b.id"
           [style.--book-color]="b.color" (click)="selectBook(b.id)" (contextmenu)="$event.preventDefault(); editBook(b)"
           (pointerdown)="pressStart(b)" (pointerup)="pressEnd()" (pointerleave)="pressEnd()" (pointercancel)="pressEnd()">
-          {{ b.icon }} {{ b.name }}
+          <app-emoji [icon]="b.icon" /> {{ b.name }}
           <span class="book-tab__edit" role="button" [class.book-tab__edit--off]="book() !== b.id"
             [attr.tabindex]="book() === b.id ? 0 : -1" [attr.aria-hidden]="book() !== b.id" [attr.aria-label]="'編輯帳本 ' + b.name"
             (click)="$event.stopPropagation(); editBook(b)" (keydown.enter)="$event.stopPropagation(); editBook(b)">✏️</span>
@@ -67,7 +68,7 @@ import { BookEditor } from './book-editor';
             </div>
             <div class="book-split__legend">
               @for (c of catSplit(); track c.id; let i = $index) {
-                <span class="book-split__item"><i class="book-dot" [style.background]="catColors[i]"></i>{{ c.icon }} {{ c.name }} {{ c.amount | twd }}</span>
+                <span class="book-split__item"><i class="book-dot" [style.background]="catColors[i]"></i><app-emoji [icon]="c.icon" /> {{ c.name }} {{ c.amount | twd }}</span>
               }
             </div>
           } @else {
@@ -87,7 +88,7 @@ import { BookEditor } from './book-editor';
         <h3 class="book-breakdown__title">花在哪裡 @if (catCount()) { <small>{{ catCount() }} 個分類</small> }</h3>
         @for (c of catSplit(); track c.id) {
           <div class="cat-bar">
-            <span class="cat-bar__icon" aria-hidden="true">{{ c.icon }}</span>
+            <span class="cat-bar__icon" aria-hidden="true"><app-emoji [icon]="c.icon" /></span>
             <span class="cat-bar__name">{{ c.name }}</span>
             <span class="cat-bar__track"><i [style.width.%]="c.width"></i></span>
             <span class="amt-expense">{{ c.amount | twd }}</span>
@@ -111,7 +112,7 @@ import { BookEditor } from './book-editor';
     } @empty {
       <div class="empty card">
         @if (book() !== 'all') {
-          <span class="empty__icon" aria-hidden="true">{{ currentBook()?.icon }}</span>
+          <span class="empty__icon" aria-hidden="true">@if (currentBook(); as cb) { <app-emoji [icon]="cb.icon" /> }</span>
           <p>「{{ currentBook()?.name }}」這個月還沒有帳</p>
         } @else {
           <app-mascot kind="piggy" [size]="88" label="存錢小豬" />

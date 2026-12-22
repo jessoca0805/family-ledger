@@ -3,6 +3,7 @@ import { DatePicker } from '../../shared/components/date-picker';
 import { ChildcareStore } from '../../core/stores/childcare.store';
 import { SettingsStore } from '../../core/stores/settings.store';
 import { UiService } from '../../core/services/ui.service';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 import {
   billNet,
   billTotal,
@@ -33,7 +34,7 @@ interface SettleDialog {
 
 @Component({
   selector: 'app-childcare-page',
-  imports: [PeriodSwitcher, Mascot, Modal, TwdPipe, BillForm, SubsidyForm, DatePicker],
+  imports: [EmojiIcon, PeriodSwitcher, Mascot, Modal, TwdPipe, BillForm, SubsidyForm, DatePicker],
   template: `
     <section class="hero card hero--childcare">
       <app-mascot kind="baby" [size]="72" [label]="s().babyName" [photo]="s().babyPhoto" />
@@ -149,7 +150,7 @@ interface SettleDialog {
           </header>
           @for (sub of day.items; track sub.id) {
             <button type="button" class="tx-row" (click)="subsidyEditor.set({ subsidy: sub })">
-              <span class="tx-row__icon tone-mint">{{ kindIcon(sub) }}</span>
+              <span class="tx-row__icon tone-mint"><app-emoji [icon]="kindIcon(sub)" /></span>
               <span class="tx-row__main">
                 <span class="tx-row__title">{{ sub.title }}</span>
                 <span class="tx-row__meta">{{ subsidyMeta(sub) }}</span>
@@ -217,7 +218,7 @@ interface SettleDialog {
                 <div class="chip-row" role="radiogroup" aria-label="記到哪本帳本">
                   @for (b of ledger.books(); track b.id) {
                     <button type="button" class="chip" role="radio" [class.on]="settleBook() === b.id" [attr.aria-checked]="settleBook() === b.id"
-                      [style.--book-color]="b.color" (click)="settleBook.set(b.id)">{{ b.icon }} {{ b.name }}</button>
+                      [style.--book-color]="b.color" (click)="settleBook.set(b.id)"><app-emoji [icon]="b.icon" /> {{ b.name }}</button>
                   }
                 </div>
               </fieldset>

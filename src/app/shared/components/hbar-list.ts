@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { EmojiIcon } from './emoji-icon';
 import { TwdPipe } from '../pipes/twd.pipe';
 
 export interface HBarRow {
@@ -10,12 +11,12 @@ export interface HBarRow {
 /** 單一數列的橫條圖：直接標示金額，hover／focus 顯示佔比 */
 @Component({
   selector: 'app-hbar-list',
-  imports: [TwdPipe],
+  imports: [EmojiIcon, TwdPipe],
   template: `
     <ul class="hbar-list" [attr.aria-label]="caption()">
       @for (row of view(); track row.label) {
         <li class="hbar" tabindex="0">
-          <span class="hbar__label"><span aria-hidden="true">{{ row.icon }}</span> {{ row.label }}</span>
+          <span class="hbar__label"><app-emoji [icon]="row.icon" /> {{ row.label }}</span>
           <span class="hbar__track">
             <span class="hbar__fill" [style.width.%]="row.width"></span>
           </span>

@@ -1,4 +1,5 @@
 import { Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { EmojiIcon } from '../../shared/components/emoji-icon';
 import { Transaction } from '../../core/models/ledger';
 import { TwdPipe } from '../../shared/pipes/twd.pipe';
 import {
@@ -27,7 +28,7 @@ const OV_BOTTOM = 10;
 /** 報表「跨年」：一次看好幾年，比較每年花多少、哪個分類漲最多 */
 @Component({
   selector: 'app-years-report',
-  imports: [TwdPipe],
+  imports: [EmojiIcon, TwdPipe],
   template: `
     @if (!rows().length) {
       <section class="card"><p class="muted">這段期間還沒有紀錄，記幾筆帳之後就能比較每一年。</p></section>
@@ -168,7 +169,7 @@ const OV_BOTTOM = 10;
               <tbody>
                 @for (c of cats(); track c.id) {
                   <tr>
-                    <td><span aria-hidden="true">{{ c.icon }}</span> {{ c.name }}</td>
+                    <td><app-emoji [icon]="c.icon" /> {{ c.name }}</td>
                     <td>{{ c.a ? (c.a | twd) : '—' }}</td>
                     <td>{{ c.b ? (c.b | twd) : '—' }}</td>
                     <td [class.yc-up]="c.diff > 0" [class.yc-down]="c.diff < 0">{{ c.diff ? (c.diff | twd: true) : '—' }}</td>
