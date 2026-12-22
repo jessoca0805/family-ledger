@@ -102,7 +102,7 @@ test.describe('設定', () => {
   });
 
   test('圖示按鈕（🗑️、✕）的圖示在按鈕正中間', async ({ page }) => {
-    await page.getByRole('button', { name: /刪除「/ }).first().waitFor();
+    await page.getByRole('button', { name: '移除' }).first().waitFor();
     // 瀏覽器預設的按鈕左右內距會讓較寬的 emoji 擠出右邊；圖示的寬度要放得進按鈕內部，並且左右置中
     const off = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.icon-btn')].map((btn) => {

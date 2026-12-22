@@ -21,6 +21,13 @@ import {
 import { monthOf, uid } from '../utils/date';
 
 /** 家庭帳本：所有收支的單一來源（托育模組繳費／補助入帳也會寫進來） */
+/** 刪除帳本前的樣子（復原用） */
+export interface BooksSnapshot {
+  books: Book[];
+  /** 被刪的帳本裡原本的帳目（搬走或刪掉的） */
+  txs: Transaction[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class LedgerStore {
   private readonly state = syncedList<Transaction>('transactions');
@@ -91,6 +98,33 @@ export class LedgerStore {
       this.state.update((list) => list.filter((t) => !inBook(t) || !!t.source));
     }
     this.bookState.set(this.books().filter((b) => b.id !== id));
+  }
+
+  /**
+   * 一次刪除多本帳本：moveTo 有值 → 帳目搬到那本（不能是被刪的）；null → 帳目一起刪除（托育自動記的帳保留）。
+   * 至少要留一本。回傳刪除前的快照，給「復原」用；不能刪時回傳 null。
+   */
+  removeBooks(ids: string[], moveTo: string | null): BooksSnapshot | null {
+    const gone = new Set(ids);
+    const before = this.books();
+    if (!gone.size || before.every((b) => gone.has(b.id)) || (moveTo && gone.has(moveTo))) return null;
+    const inGone = (t: Transaction) => gone.has(this.bookIdOf(t));
+    const touched = this.state().filter(inGone);
+    if (moveTo) {
+      this.state.update((list) => list.map((t) => (inGone(t) ? { ...t, bookId: moveTo } : t)));
+    } else {
+      this.state.update((list) => list.filter((t) => !inGone(t) || !!t.source));
+    }
+    this.bookState.set(before.filter((b) => !gone.has(b.id)));
+    return { books: before, txs: touched };
+  }
+
+  /** 復原 removeBooks：帳本回到原本順序（期間新增的帳本留在後面），帳目回到原本的帳本 */
+  restoreBooks(snap: BooksSnapshot): void {
+    const ids = new Set(snap.txs.map((t) => t.id));
+    this.state.update((list) => [...list.filter((t) => !ids.has(t.id)), ...snap.txs]);
+    const known = new Set(snap.books.map((b) => b.id));
+    this.bookState.set([...snap.books, ...this.books().filter((b) => !known.has(b.id))]);
   }
 
   /** 下一本新帳本建議用的顏色（輪流） */

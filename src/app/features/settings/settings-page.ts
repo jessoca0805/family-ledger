@@ -1,5 +1,6 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { BookEditor } from '../transactions/book-editor';
+import { BooksDelete } from './books-delete';
 import { LedgerStore } from '../../core/stores/ledger.store';
 import { Book } from '../../core/models/ledger';
 import { DatePicker } from '../../shared/components/date-picker';
@@ -23,7 +24,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [EmojiIcon, FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor, PhotoCropper],
+  imports: [EmojiIcon, FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor, BooksDelete, PhotoCropper],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -181,31 +182,50 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
     <section class="card">
       <header class="card__head"><h3>📚 帳本</h3></header>
-      <p class="hint">記帳頁上方的頁籤；點一下可以改名、換圖示顏色、調整順序；按 🗑️ 刪除。</p>
+      <p class="hint">點帳本可以改名、換圖示顏色、調整順序；勾選後可以一次刪除。</p>
+      <div class="book-all">
+        <label class="book-check">
+          <input type="checkbox" class="checkbox" [checked]="allPicked()" [indeterminate]="picked().length > 0 && !allPicked()"
+            (change)="toggleAll()" aria-label="全選帳本" />
+          全選
+        </label>
+        @if (picked().length) { <span class="book-all__picked">已選 {{ picked().length }} 本</span> }
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--small btn--add" (click)="bookEdit.set({})">＋ 新增帳本</button>
+      </div>
       <div class="book-list">
         @for (b of ledger.books(); track b.id) {
-          <div class="book-list__row">
+          <div class="book-list__row" [class.is-picked]="isPicked(b.id)">
+            <label class="book-check">
+              <input type="checkbox" class="checkbox" [checked]="isPicked(b.id)" (change)="togglePick(b.id)"
+                [attr.aria-label]="'勾選「' + b.name + '」'" />
+            </label>
             <button type="button" class="tx-row" (click)="bookEdit.set({ book: b })">
               <span class="tx-row__icon" [style.background]="b.color"><app-emoji [icon]="b.icon" /></span>
               <span class="tx-row__main">
                 <span class="tx-row__title">{{ b.name }}</span>
                 <span class="tx-row__meta">{{ ledger.bookCount(b.id) }} 筆</span>
               </span>
-              <span class="muted" aria-hidden="true">✏️</span>
+              <span class="muted book-list__edit" aria-hidden="true">✏️</span>
             </button>
-            <button type="button" class="icon-btn book-list__del" [disabled]="ledger.books().length <= 1"
-              [attr.aria-label]="'刪除「' + b.name + '」'" [attr.title]="ledger.books().length <= 1 ? '至少要保留一本帳本' : '刪除帳本'"
-              (click)="bookEdit.set({ book: b, del: true })">🗑️</button>
           </div>
         }
       </div>
-      <button type="button" class="chip chip--dashed" (click)="bookEdit.set({})">＋ 新增帳本</button>
+      @if (picked().length) {
+        <div class="book-del">
+          @if (allPicked()) { <span class="book-del__warn">至少要留一本帳本</span> }
+          <button type="button" class="btn btn--danger" [disabled]="allPicked()" (click)="deletingBooks.set(true)">刪除</button>
+        </div>
+      }
     </section>
     @if (cropping(); as c) {
       <app-photo-cropper [file]="c.file" [title]="c.title" (cropped)="applyCrop(c.target, $event)"
         (cancelled)="cropping.set(null)" (failed)="cropFailed()" />
     }
-    @if (bookEdit(); as e) { <app-book-editor [book]="e.book" [startDeleting]="!!e.del" (closed)="bookEdit.set(null)" /> }
+    @if (bookEdit(); as e) { <app-book-editor [book]="e.book" (closed)="bookEdit.set(null)" /> }
+    @if (deletingBooks()) {
+      <app-books-delete [ids]="picked()" (removed)="pickedIds.set([])" (closed)="deletingBooks.set(false)" />
+    }
 
     <section class="card">
       <header class="card__head"><h3>💾 資料管理</h3></header>
@@ -243,7 +263,28 @@ export class SettingsPage implements OnInit {
 
   protected draft!: FamilySettings;
   protected readonly ledger = inject(LedgerStore);
-  protected readonly bookEdit = signal<{ book?: Book; del?: boolean } | null>(null);
+  protected readonly bookEdit = signal<{ book?: Book } | null>(null);
+
+  /** 勾選要刪除的帳本（已不存在的自動略過） */
+  protected readonly pickedIds = signal<string[]>([]);
+  protected readonly picked = computed(() => {
+    const ids = new Set(this.pickedIds());
+    return this.ledger.books().filter((b) => ids.has(b.id)).map((b) => b.id);
+  });
+  protected readonly allPicked = computed(() => this.picked().length === this.ledger.books().length);
+  protected readonly deletingBooks = signal(false);
+
+  protected isPicked(id: string): boolean {
+    return this.picked().includes(id);
+  }
+
+  protected togglePick(id: string): void {
+    this.pickedIds.set(this.isPicked(id) ? this.picked().filter((x) => x !== id) : [...this.picked(), id]);
+  }
+
+  protected toggleAll(): void {
+    this.pickedIds.set(this.allPicked() ? [] : this.ledger.books().map((b) => b.id));
+  }
 
   /** 表單中選的托嬰帳本（沒設定或已刪除 → 預設帳本） */
   protected childcareBook(): string {

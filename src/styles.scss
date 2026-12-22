@@ -186,7 +186,7 @@ b, strong { font-weight: 400; }
 .calendar__day.has-tx { background: var(--peach); }
 .calendar__day.is-today { border-color: var(--leaf-deep); }
 .calendar__day.is-today .calendar__num { background: var(--leaf-deep); color: #fff; }
-.calendar__day.is-selected { border-color: var(--wood-dark); box-shadow: 0 2px 0 var(--shadow); background: var(--honey); }
+.calendar__day.is-selected { border-color: var(--wood-dark); background: var(--honey); }
 .calendar__num { font-size: 0.9rem; line-height: 1.5rem; min-width: 1.5rem; border-radius: 999px; }
 .calendar__exp { font-size: 0.72rem; color: var(--wood-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .calendar__dots { display: flex; gap: 3px; min-height: 7px; }
@@ -214,13 +214,13 @@ b, strong { font-weight: 400; }
   padding: 0.55rem 1.15rem; border-radius: 14px;
   border: 2px solid var(--wood-dark); background: var(--paper);
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--wood-dark);
-  transition: transform 0.1s, box-shadow 0.1s;
+  /* 按鈕不加下方陰影；按下時稍微變深、往下 1px */
+  transition: transform 0.1s, filter 0.1s;
 }
-.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--wood-dark); }
+.btn:active { transform: translateY(1px); filter: brightness(0.94); }
 .btn--primary { background: var(--pink-deep); }
 .btn--primary:hover { background: #eb9c80; }
-.btn--ghost { border-color: var(--line); box-shadow: 0 3px 0 var(--line); background: var(--paper); }
+.btn--ghost { border-color: var(--line); background: var(--paper); }
 .btn--ghost:hover { background: var(--peach); }
 .btn--small { padding: 0.3rem 0.8rem; font-size: 0.85rem; }
 
@@ -250,7 +250,7 @@ b, strong { font-weight: 400; }
   cursor: pointer; font-size: 0.85rem;
 }
 .cat-chip:hover { background: var(--peach); }
-.cat-chip.on { background: var(--mint); border-color: var(--wood); transform: translateY(-2px); box-shadow: 0 3px 0 var(--shadow); }
+.cat-chip.on { background: var(--mint); border-color: var(--wood); }
 .cat-chip__icon { font-size: 1.35rem; }
 
 .badge { display: inline-block; padding: 0.05rem 0.6rem; border-radius: 8px; font-size: 0.8rem; white-space: nowrap; }
@@ -292,7 +292,8 @@ b, strong { font-weight: 400; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
 .hint { color: var(--ink-soft); font-size: 0.8rem; }
 
-input:not([type='range']):not([type='file']), select {
+/* 勾選框排除用 :where 包起來，不增加權重，否則會蓋掉 .icon-picker__search input 等局部樣式 */
+input:not([type='range']):not([type='file']):not(:where([type='checkbox'])), select {
   width: 100%;
   padding: 0.55rem 0.8rem;
   border: 2px solid var(--line); border-radius: var(--radius-sm);
@@ -378,11 +379,13 @@ input[type='range'] { accent-color: var(--leaf-deep); }
   width: 4rem; height: 4rem; border-radius: 50%;
   border: 3px solid var(--wood-dark); background: var(--pink-deep); color: var(--paper);
   font-size: 2rem; line-height: 1; cursor: pointer;
-  box-shadow: 0 4px 0 var(--wood-dark);
-  transition: transform 0.15s;
+  /* 只有記一筆保留立體感：柔和浮影＋左上亮、右下暗 */
+  background: radial-gradient(circle at 35% 30%, #f1a98f 0%, var(--pink-deep) 55%, #cf7354 100%);
+  box-shadow: 0 6px 14px rgba(63, 51, 38, 0.28), 0 2px 4px rgba(63, 51, 38, 0.2);
+  transition: transform 0.15s, box-shadow 0.15s;
 }
 .fab:hover { transform: rotate(90deg); }
-.fab:active { transform: translateY(4px); box-shadow: 0 0 0 var(--wood-dark); }
+.fab:active { transform: translateY(2px); box-shadow: 0 2px 6px rgba(63, 51, 38, 0.3); }
 
 .toast {
   position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); z-index: 50;
@@ -765,7 +768,7 @@ app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
 .icon-picker--compact .icon-picker__btn .emoji-icon img { width: 1.6rem; height: 1.6rem; }
 .book-preview__name { display: flex; flex-direction: column; }
 .book-preview__name small { font-size: 0.75rem; color: var(--ink-soft); }
-.btn--danger { background: var(--danger); border-color: #8c2f28; color: #fff; box-shadow: 0 3px 0 #8c2f28; }
+.btn--danger { background: var(--danger); border-color: #8c2f28; color: #fff; }
 .btn--danger:hover { background: #b13f36; }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .chip.chip--need { border-color: var(--pink-deep); border-style: dashed; }
@@ -810,11 +813,37 @@ app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
 .import-map select.import-map__skip { color: var(--ink-soft); }
 .import-map select.import-map__new { border-style: dashed; color: var(--leaf-deep); }
 .report-books { margin-bottom: 0.2rem; }
-.book-list { display: flex; flex-direction: column; margin: 0.4rem 0 0.6rem; }
-.book-list__row { display: flex; align-items: center; gap: 0.3rem; }
+.book-list { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.5rem 0 0.6rem; }
+.book-list__row { display: flex; align-items: center; gap: 0.1rem; border-radius: var(--radius-sm); }
+.book-list__row.is-picked { background: var(--peach); }
 .book-list__row .tx-row { flex: 1; min-width: 0; }
-.book-list__del { flex: none; }
-.book-list__del:disabled, .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* 鉛筆往內收一點，不要貼著卡片右緣 */
+.book-list__edit { margin-right: 0.8rem; }
+.book-list__row.is-picked .tx-row:hover { background: transparent; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* 勾選框：整個左邊區域都能點，手機上不容易按到帳本本身 */
+.book-check { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.6rem 0.4rem 0.6rem 0.5rem; cursor: pointer; flex: none; }
+.checkbox {
+  appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer;
+  width: 1.1rem; height: 1.1rem; border-radius: 5px;
+  border: 2px solid var(--wood); background: #fffdf7 center / 0.75rem no-repeat;
+}
+.checkbox:focus { box-shadow: none; }
+.checkbox:checked, .checkbox:indeterminate { background-color: #c0573a; border-color: #c0573a; }
+.checkbox:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.checkbox:indeterminate { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.checkbox:focus-visible { outline: 2px solid var(--wood-dark); outline-offset: 2px; }
+.book-all { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; padding-right: 0.4rem; border-bottom: 2px dashed var(--line); color: var(--ink-soft); }
+.book-all__picked { color: #c0573a; font-size: 0.9rem; }
+.book-all .book-check { padding-right: 0.2rem; white-space: nowrap; }
+.book-del { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; margin-top: 0.2rem; }
+.book-del__warn { font-size: 0.85rem; color: #c0573a; }
+/* 新增按鈕：葉子綠實心、沒有下方陰影 */
+.btn--add { background: var(--leaf-deep); border-color: var(--leaf-deep); color: #fffaf0; white-space: nowrap; }
+.btn--add:hover { filter: brightness(1.08); }
+.books-delete__sum { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: #efe5d2; line-height: 1.75; }
+.books-delete__sum b { font-weight: normal; color: var(--text-expense); }
+.books-delete__book { white-space: nowrap; }
 
 /* ── 測試回報（問題＋待辦） ─────────────────── */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -898,7 +927,7 @@ app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
   border: 0; background: transparent; border-radius: 9px; padding: 0.3rem 0.8rem; min-height: 2.1rem;
   cursor: pointer; font-size: 0.88rem; color: inherit;
 }
-.issue-seg button.on { background: var(--paper); font-weight: 700; box-shadow: 0 1px 0 var(--shadow); }
+.issue-seg button.on { background: var(--paper); font-weight: 700; }
 .issue-seg--small button { padding: 0.2rem 0.65rem; min-height: 1.9rem; font-size: 0.82rem; }
 
 .issue-list__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
@@ -963,7 +992,7 @@ app-tx-row.tx-flash { animation: tx-flash 1.8s ease-out; }
   border-radius: 12px; border: 2px solid var(--line); background: var(--paper); cursor: pointer; color: inherit;
 }
 .issue-kind:hover { background: var(--peach); }
-.issue-kind.on { border-color: var(--wood); box-shadow: 0 3px 0 var(--wood); }
+.issue-kind.on { border-color: var(--wood); }
 .issue-kind__icon { flex: none; font-size: 1.3rem; line-height: 1.4; }
 .issue-kind__text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .issue-kind__hint { font-size: 0.78rem; color: var(--ink-soft); line-height: 1.4; }
