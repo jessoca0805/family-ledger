@@ -64,6 +64,8 @@ test.describe('設定', () => {
     await dad.locator('input[type=file]').setInputFiles(file);
     const crop = modal(page).locator('.cropper__box');
     await expect(crop).toBeVisible();
+    // 等對話框打開的動畫（會縮放）跑完再量
+    await modal(page).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     const box = async () => (await crop.boundingBox())!;
 
     // 拉右下角往內縮 → 框變小
@@ -97,6 +99,25 @@ test.describe('設定', () => {
     });
     expect(b).toBeGreaterThan(200);
     expect(r).toBeLessThan(60);
+  });
+
+  test('圖示按鈕（🗑️、✕）的圖示在按鈕正中間', async ({ page }) => {
+    await page.getByRole('button', { name: /刪除「/ }).first().waitFor();
+    // 瀏覽器預設的按鈕左右內距會讓較寬的 emoji 擠出右邊；圖示的寬度要放得進按鈕內部，並且左右置中
+    const off = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.icon-btn')].map((btn) => {
+        const range = document.createRange();
+        range.selectNodeContents(btn);
+        const g = range.getBoundingClientRect();
+        const b = btn.getBoundingClientRect();
+        return { text: btn.textContent!.trim(), dx: Math.abs(g.x + g.width / 2 - (b.x + b.width / 2)), fits: btn.scrollWidth <= btn.clientWidth };
+      }),
+    );
+    expect(off.length).toBeGreaterThan(0);
+    for (const o of off) {
+      expect(o.fits, o.text).toBe(true);
+      expect(o.dx, o.text).toBeLessThan(0.6);
+    }
   });
 
   test('重新整理後資料還在', async ({ page }) => {
