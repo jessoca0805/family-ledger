@@ -5,7 +5,7 @@ import { Book } from '../../core/models/ledger';
 import { DatePicker } from '../../shared/components/date-picker';
 import { FormsModule } from '@angular/forms';
 import { DEFAULT_LEDGER_NAME, SettingsStore } from '../../core/stores/settings.store';
-import { toSquareThumbnail } from '../../core/utils/image';
+import { PhotoCropper } from '../../shared/components/photo-cropper';
 import { StorageService } from '../../core/services/storage.service';
 import { SyncService } from '../../core/sync/sync.service';
 import { UiService } from '../../core/services/ui.service';
@@ -13,6 +13,7 @@ import { buildSampleData } from '../../core/data/sample-data';
 import { DAYCARE_TYPE_LABEL, DaycareType, FamilySettings } from '../../core/models/family';
 
 type MemberId = 'dad' | 'mom' | 'baby';
+type CropTarget = MemberId | 'ledger';
 import { BillItem } from '../../core/models/childcare';
 import { todayStr } from '../../core/utils/date';
 import { Mascot } from '../../shared/components/mascot';
@@ -21,7 +22,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor],
+  imports: [FormsModule, Mascot, TwdPipe, MoneyInput, DatePicker, BookEditor, PhotoCropper],
   template: `
     <header class="page-head"><h1>設定</h1></header>
 
@@ -85,7 +86,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
                 <button type="button" class="btn btn--ghost btn--small" (click)="photo.set('')">改回小豬</button>
               }
             </div>
-            <p class="hint">會顯示在左上角。照片會自動裁成正方形，按「儲存設定」後生效。</p>
+            <p class="hint">會顯示在左上角。選好照片後可以拖曳、縮放決定要哪一塊，按「儲存設定」後生效。</p>
           </div>
         </div>
       </section>
@@ -111,7 +112,7 @@ import { MoneyInput } from '../../shared/directives/money-input';
             </div>
           }
         </div>
-        <p class="hint member-hint">大頭照會顯示在首頁、托育頁和報表的分攤結算。照片會自動裁成正方形，按「儲存設定」後生效。</p>
+        <p class="hint member-hint">大頭照會顯示在首頁、托育頁和報表的分攤結算。選好照片後可以拖曳、縮放決定要哪一塊，按「儲存設定」後生效。</p>
         <div class="field">
           <span>寶寶生日（或預產期）</span>
           <app-date-picker [(value)]="draft.babyBirthday" label="寶寶生日" [optional]="true" />
@@ -199,6 +200,10 @@ import { MoneyInput } from '../../shared/directives/money-input';
       </div>
       <button type="button" class="chip chip--dashed" (click)="bookEdit.set({})">＋ 新增帳本</button>
     </section>
+    @if (cropping(); as c) {
+      <app-photo-cropper [file]="c.file" [title]="c.title" (cropped)="applyCrop(c.target, $event)"
+        (cancelled)="cropping.set(null)" (failed)="cropFailed()" />
+    }
     @if (bookEdit(); as e) { <app-book-editor [book]="e.book" [startDeleting]="!!e.del" (closed)="bookEdit.set(null)" /> }
 
     <section class="card">
@@ -242,6 +247,8 @@ export class SettingsPage implements OnInit {
   /** 上傳是非同步的，用 signal 讓預覽即時更新 */
   protected readonly photo = signal('');
   protected readonly memberPhotos = signal<Record<MemberId, string>>({ dad: '', mom: '', baby: '' });
+  /** 正在裁切的照片（開著裁切視窗） */
+  protected readonly cropping = signal<{ file: File; target: CropTarget; title: string } | null>(null);
 
   protected readonly members = [
     { id: 'dad', who: '爸爸', nameLabel: '爸爸的稱呼', nameKey: 'dadName' },
@@ -306,32 +313,41 @@ export class SettingsPage implements OnInit {
     this.ui.notify('設定已儲存 🌷');
   }
 
-  protected async pickPhoto(e: Event): Promise<void> {
-    const url = await this.readPhoto(e);
-    if (url) this.photo.set(url);
+  protected pickPhoto(e: Event): void {
+    this.startCrop(e, 'ledger', '選擇家計簿照片範圍');
   }
 
-  protected async pickMemberPhoto(id: MemberId, e: Event): Promise<void> {
-    const url = await this.readPhoto(e);
-    if (url) this.setMemberPhoto(id, url);
+  protected pickMemberPhoto(id: MemberId, e: Event): void {
+    const who = this.members.find((m) => m.id === id)?.who ?? '';
+    this.startCrop(e, id, `選擇${who}的大頭照範圍`);
   }
 
   protected setMemberPhoto(id: MemberId, url: string): void {
     this.memberPhotos.update((p) => ({ ...p, [id]: url }));
   }
 
-  /** 讀取選到的照片並縮成正方形小圖；讀不進來時提示並回傳 null */
-  private async readPhoto(e: Event): Promise<string | null> {
+  /** 選好照片後先開裁切視窗，讓使用者決定要哪一塊 */
+  private startCrop(e: Event, target: CropTarget, title: string): void {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = ''; // 讓同一張照片可以再選一次
-    if (!file) return null;
-    try {
-      return await toSquareThumbnail(file);
-    } catch {
-      this.ui.notify('這張照片讀不進來，換一張試試 📷');
-      return null;
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.cropFailed();
+      return;
     }
+    this.cropping.set({ file, target, title });
+  }
+
+  protected applyCrop(target: CropTarget, url: string): void {
+    if (target === 'ledger') this.photo.set(url);
+    else this.setMemberPhoto(target, url);
+    this.cropping.set(null);
+  }
+
+  protected cropFailed(): void {
+    this.cropping.set(null);
+    this.ui.notify('這張照片讀不進來，換一張試試 📷');
   }
 
   protected exportData(): void {

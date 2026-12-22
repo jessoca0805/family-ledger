@@ -1109,3 +1109,51 @@ app-years-report { display: flex; flex-direction: column; gap: 1rem; }
 .yc-head { flex-wrap: wrap; }
 .yc-head h3 { white-space: nowrap; }
 .yc-head .legend { margin: 0; white-space: nowrap; }
+
+/* ---------- 大頭照裁切（像 LINE：整張照片 + 九宮格框） ---------- */
+.cropper { align-items: stretch; }
+.cropper__stage {
+  display: flex; justify-content: center; align-items: center;
+  padding: 1rem; border-radius: 16px; background: #2b241c; overflow: hidden;
+}
+.cropper__wrap {
+  position: relative; line-height: 0;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.cropper__img { display: block; max-width: 100%; max-height: min(52vh, 420px); pointer-events: none; }
+.cropper__box {
+  position: absolute; cursor: move; touch-action: none;
+  border: 2px solid #fffaf0;
+  box-shadow: 0 0 0 9999px rgba(30, 24, 18, 0.6);
+}
+.cropper__box:focus-visible { outline: 3px solid #b5d68f; outline-offset: 2px; }
+.cropper__grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), rgba(255, 250, 240, 0.75) calc(33.333% - 0.5px), rgba(255, 250, 240, 0.75) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255, 250, 240, 0.75) calc(66.666% - 0.5px), rgba(255, 250, 240, 0.75) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgba(255, 250, 240, 0.75) calc(33.333% - 0.5px), rgba(255, 250, 240, 0.75) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255, 250, 240, 0.75) calc(66.666% - 0.5px), rgba(255, 250, 240, 0.75) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+}
+/* 角落把手：看得到的是 L 形粗線，可以按的範圍 40px */
+.cropper__handle {
+  position: absolute; width: 40px; height: 40px; touch-action: none;
+}
+.cropper__handle::before {
+  content: ''; position: absolute; width: 18px; height: 18px;
+  border: 0 solid #fffaf0; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+}
+.cropper__handle--nw { left: -20px; top: -20px; cursor: nwse-resize; }
+.cropper__handle--ne { right: -20px; top: -20px; cursor: nesw-resize; }
+.cropper__handle--sw { left: -20px; bottom: -20px; cursor: nesw-resize; }
+.cropper__handle--se { right: -20px; bottom: -20px; cursor: nwse-resize; }
+.cropper__handle--nw::before { left: 20px; top: 20px; border-left-width: 4px; border-top-width: 4px; }
+.cropper__handle--ne::before { right: 20px; top: 20px; border-right-width: 4px; border-top-width: 4px; }
+.cropper__handle--sw::before { left: 20px; bottom: 20px; border-left-width: 4px; border-bottom-width: 4px; }
+.cropper__handle--se::before { right: 20px; bottom: 20px; border-right-width: 4px; border-bottom-width: 4px; }
+.cropper__preview { display: flex; align-items: center; gap: 0.75rem; }
+.cropper__preview-pic {
+  position: relative; flex: none; width: 72px; height: 72px; overflow: hidden;
+  border-radius: 50%; border: 2.5px solid var(--wood-dark); background: var(--paper);
+}
+.cropper__preview-pic img { position: absolute; max-width: none; }

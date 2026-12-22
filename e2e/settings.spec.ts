@@ -39,6 +39,66 @@ test.describe('設定', () => {
     await expect(page.locator('.issue-item', { hasText: '保留我' })).toBeVisible();
   });
 
+  test('上傳大頭照時可以拖曳選範圍，取消就不換照片', async ({ page }) => {
+    // 左半紅、右半藍的 400×200 圖片
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 400;
+      c.height = 200;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 200, 200);
+      ctx.fillStyle = '#0000ff';
+      ctx.fillRect(200, 0, 200, 200);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    const file = { name: 'half.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') };
+    const dad = page.locator('.member').first();
+
+    // 取消：不會換照片
+    await dad.locator('input[type=file]').setInputFiles(file);
+    await expect(modal(page).getByRole('heading', { name: /大頭照範圍/ })).toBeVisible();
+    await modal(page).getByRole('button', { name: '取消' }).click();
+    await expect(dad.locator('img.mascot__photo')).toHaveCount(0);
+
+    await dad.locator('input[type=file]').setInputFiles(file);
+    const crop = modal(page).locator('.cropper__box');
+    await expect(crop).toBeVisible();
+    const box = async () => (await crop.boundingBox())!;
+
+    // 拉右下角往內縮 → 框變小
+    const before = await box();
+    const se = (await crop.locator('.cropper__handle--se').boundingBox())!;
+    await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(se.x + se.width / 2 - 40, se.y + se.height / 2 - 40, { steps: 5 });
+    await page.mouse.up();
+    const smaller = await box();
+    expect(smaller.width).toBeLessThan(before.width - 20);
+    expect(Math.abs(smaller.width - smaller.height)).toBeLessThan(2); // 還是正方形
+
+    // 把框拖到最右邊 → 取到右半邊（藍色）
+    await page.mouse.move(smaller.x + smaller.width / 2, smaller.y + smaller.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(smaller.x + 1000, smaller.y + smaller.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await modal(page).getByRole('button', { name: '使用這個範圍' }).click();
+    await expect(modal(page)).toHaveCount(0);
+
+    const img = dad.locator('img.mascot__photo');
+    await expect(img).toHaveAttribute('src', /^data:image\/jpeg/);
+    const [r, , b] = await img.evaluate(async (el: HTMLImageElement) => {
+      await el.decode();
+      const c = document.createElement('canvas');
+      c.width = c.height = 8;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(el, 0, 0, 8, 8);
+      return Array.from(ctx.getImageData(4, 4, 1, 1).data);
+    });
+    expect(b).toBeGreaterThan(200);
+    expect(r).toBeLessThan(60);
+  });
+
   test('重新整理後資料還在', async ({ page }) => {
     await page.goto('/transactions');
     await addTx(page, { amount: '777', category: '買菜', note: '重新整理測試' });
