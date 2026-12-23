@@ -238,11 +238,12 @@ export class IssueForm implements OnInit {
     const { issue, todo } = added;
     const onIssuesPage = this.router.url.startsWith('/issues');
     this.closed.emit();
-    if (onIssuesPage) this.ui.issueFocus.set(issue.id);
+    // 在回報頁記的：翻到那一列閃一下就好，不再跳出內容視窗
+    if (onIssuesPage) this.ui.issueFocus.set({ id: issue.id, open: false });
     this.ui.notify(`✅ 記好了${todo ? '，也加了 1 個待辦' : ''}`, [
       ...(onIssuesPage
         ? []
-        : [{ label: '去看看', run: () => { this.ui.issueFocus.set(issue.id); this.router.navigateByUrl('/issues'); } }]),
+        : [{ label: '去看看', run: () => { this.ui.issueFocus.set({ id: issue.id, open: true }); this.router.navigateByUrl('/issues'); } }]),
       { label: '復原', run: () => { this.store.removeIssue(issue.id, true); this.ui.notify('已復原，沒有記下來'); } },
     ]);
   }

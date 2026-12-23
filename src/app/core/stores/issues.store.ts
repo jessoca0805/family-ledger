@@ -3,7 +3,7 @@ import { syncedList } from '../sync/synced-state';
 import { Issue, IssueStatus, Todo } from '../models/issue';
 import { uid } from '../utils/date';
 
-export type IssueDraft = Omit<Issue, 'id' | 'createdAt' | 'status' | 'fixedAt'>;
+export type IssueDraft = Omit<Issue, 'id' | 'createdAt' | 'status' | 'startedAt' | 'fixedAt'>;
 
 /** 測試回報：問題與待辦（兩支手機同步）。載入範例資料、清除帳本時不會被清掉 */
 @Injectable({ providedIn: 'root' })
@@ -40,11 +40,16 @@ export class IssuesStore {
     );
   }
 
+  /** 修好了記下完成日；第一次處理中記下開始處理的時間（之後改回來也保留） */
   setStatus(id: string, status: IssueStatus): void {
+    const now = new Date().toISOString();
     this.issueState.update((list) =>
-      list.map((i) =>
-        i.id === id ? { ...i, status, fixedAt: status === 'fixed' ? new Date().toISOString() : undefined } : i,
-      ),
+      list.map((i) => {
+        if (i.id !== id) return i;
+        const next: Issue = { ...i, status, fixedAt: status === 'fixed' ? (i.status === 'fixed' ? i.fixedAt : now) : undefined };
+        if (status === 'doing' && !i.startedAt) next.startedAt = now;
+        return next;
+      }),
     );
   }
 

@@ -26,10 +26,19 @@ test.describe('手機版', () => {
     await page.locator('.bug-btn').click();
     await modal(page).getByPlaceholder('例如：日曆超出對話框').fill('手機問題');
     await modal(page).getByRole('button', { name: '記下來' }).click();
-    await expect(page.locator('.issue-list')).toBeHidden();
-    await expect(page.locator('.issue-detail h2')).toHaveText('手機問題');
-    await page.getByRole('button', { name: '‹ 回到清單' }).click();
-    await expect(page.locator('.issue-list')).toBeVisible();
-    await expect(page.locator('.issue-detail')).toBeHidden();
+    await expect(modal(page)).toBeHidden();
+    // 點那一列跳出內容視窗，視窗不會超出螢幕
+    await page.locator('.issue-row__title', { hasText: '手機問題' }).click();
+    await expect(modal(page).locator('.issue-detail__title')).toHaveText('手機問題');
+    const box = (await modal(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await modal(page).getByRole('button', { name: '關閉' }).click();
+    await expect(modal(page)).toBeHidden();
+
+    // 問題表格比手機寬：只在卡片裡左右捲，整個頁面不會被撐寬
+    await expect(page.locator('.issue-row__title')).toHaveText(['手機問題']);
+    const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(widths[0]).toBeLessThanOrEqual(widths[1]);
   });
 });

@@ -36,7 +36,7 @@ test.describe('設定', () => {
 
     await page.goto('/issues');
     await page.getByRole('group', { name: '狀態篩選' }).getByRole('button', { name: /^全部/ }).click();
-    await expect(page.locator('.issue-item', { hasText: '保留我' })).toBeVisible();
+    await expect(page.locator('.issue-row__title', { hasText: '保留我' })).toBeVisible();
   });
 
   test('上傳大頭照時可以拖曳選範圍，取消就不換照片', async ({ page }) => {

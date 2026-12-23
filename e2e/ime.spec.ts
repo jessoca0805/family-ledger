@@ -28,6 +28,7 @@ test.describe('中文輸入法 Enter', () => {
     await page.locator(title).press('Enter');
     await expect(modal(page)).toBeHidden();
 
+    await page.locator('.issue-row__title').first().click();
     const add = '.issue-detail .todo-add';
     const rows = page.locator('.issue-detail .todo-row');
     await expect(rows).toHaveCount(1);

@@ -16,6 +16,9 @@ export interface Issue {
   status: IssueStatus;
   by?: Reporter;
   createdAt: string;
+  /** 第一次標成處理中的時間（「經過」裡的開始處理） */
+  startedAt?: string;
+  /** 標成修好了的時間＝完成日 */
   fixedAt?: string;
 }
 

@@ -2,15 +2,36 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { Modal } from '../../shared/components/modal';
 import { UiService } from '../../core/services/ui.service';
 import { IssuesStore } from '../../core/stores/issues.store';
-import { SettingsStore } from '../../core/stores/settings.store';
 import { Issue, ISSUE_KINDS, ISSUE_PAGES, ISSUE_STATUSES, IssueStatus, Todo } from '../../core/models/issue';
 import {
-  filterIssues, highlight, ISSUE_SORTS, IssueSort, KindFilter, pageOf, paginate, sortIssues, StatusFilter,
+  filterIssues, highlight, IssueSort, KindFilter, pageOf, paginate, sortIssues, SortDir, StatusFilter, timelineOf,
 } from './issue-list';
 
 type Filter = StatusFilter;
 
-/** 測試回報：左邊問題清單、右邊內容與待辦（手機上點開才看內容） */
+interface Column {
+  id: 'no' | 'kind' | 'title' | 'page' | 'status' | 'created' | 'fixed' | 'todo' | 'del';
+  label: string;
+  /** 可以點標題排序 */
+  sort?: IssueSort;
+  /** 標題和內容置中（其他靠左） */
+  center?: boolean;
+}
+
+/** 清單的欄位，順序就是表格由左到右 */
+const COLUMNS: Column[] = [
+  { id: 'no', label: 'No.', center: true },
+  { id: 'kind', label: '類型', sort: 'kind' },
+  { id: 'title', label: '問題' },
+  { id: 'page', label: '頁面', sort: 'page' },
+  { id: 'status', label: '狀態', sort: 'status' },
+  { id: 'created', label: '回報日', sort: 'created', center: true },
+  { id: 'fixed', label: '完成日', sort: 'fixed', center: true },
+  { id: 'todo', label: '待辦', sort: 'todo' },
+  { id: 'del', label: '刪除', center: true },
+];
+
+/** 測試回報：問題清單（表格，可按欄位排序）；點一列跳出視窗看內容、待辦和經過 */
 @Component({
   selector: 'app-issues-page',
   imports: [Modal],
@@ -28,7 +49,7 @@ type Filter = StatusFilter;
     </div>
 
     @if (tab() === 'issues') {
-      <section class="issue-filters" [class.issue-filters--away]="!!openId()" aria-label="篩選">
+      <section class="issue-filters" aria-label="篩選">
         <label class="issue-search">
           <span aria-hidden="true">🔍</span>
           <span class="visually-hidden">搜尋問題</span>
@@ -62,34 +83,68 @@ type Filter = StatusFilter;
         </div>
       </section>
 
-      <div class="issue-sheet" [class.issue-sheet--detail]="!!openId()">
+      <div class="issue-sheet">
         <section class="issue-list" aria-label="問題清單">
-          <div class="issue-list__bar">
-            <span class="muted small">{{ paged().range }}</span>
-            <div class="issue-list__sort">
-              <span class="muted small">排序</span>
-              <div class="issue-seg issue-seg--small" role="group" aria-label="排序">
-                @for (o of sorts; track o.id) {
-                  <button type="button" [class.on]="sort() === o.id" [attr.aria-pressed]="sort() === o.id"
-                    (click)="setSort(o.id)">{{ o.label }}</button>
-                }
-              </div>
-            </div>
-          </div>
+          <p class="muted small issue-list__range">{{ paged().range }}</p>
 
-          @for (i of paged().items; track i.id) {
-            <button type="button" class="issue-item" [class.on]="current()?.id === i.id" [class.issue-item--fixed]="i.status === 'fixed'"
-              [class.tx-flash]="flashId() === i.id" [attr.data-issue-id]="i.id" (click)="select(i.id)">
-              <span class="issue-item__title">
-                <span class="issue-tag issue-tag--{{ i.kind }}">{{ kindLabel(i) }}</span>
-                <span class="issue-item__text">@for (p of parts(i.title); track $index) {<span [class.issue-hit]="p.hit">{{ p.text }}</span>}</span>
-              </span>
-              <span class="issue-item__meta">
-                <span class="issue-item__status issue-item__status--{{ i.status }}">{{ statusLabel(i) }}</span>
-                {{ metaLine(i) }}
-              </span>
-            </button>
-          } @empty {
+          @if (paged().items.length) {
+            <div class="issue-table-wrap">
+              <table class="issue-table">
+                <thead>
+                  <tr>
+                    @for (c of columns; track c.id) {
+                      <th scope="col" class="issue-table__{{ c.id }}" [class.issue-table--center]="c.center"
+                        [attr.aria-sort]="c.sort ? ariaSort(c.sort) : null">
+                        @if (c.sort; as s) {
+                          <button type="button" class="issue-sort" [class.issue-sort--left]="!c.center" [class.on]="sort() === s"
+                            [attr.aria-pressed]="sort() === s" [attr.title]="'依' + c.label + '排序，再點一次切換正排／倒排'"
+                            (click)="toggleSort(s)">@if (c.center) {<span class="issue-sort__arrow" aria-hidden="true"></span>}{{ c.label }}<span class="issue-sort__arrow" aria-hidden="true">{{ arrow(s) }}</span></button>
+                        } @else if (c.id === 'del') {
+                          <span class="visually-hidden">{{ c.label }}</span>
+                        } @else {
+                          {{ c.label }}
+                        }
+                      </th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (i of paged().items; track i.id; let n = $index) {
+                    @let t = stat(i.id);
+                    <tr [class.on]="current()?.id === i.id" [class.tx-flash]="flashId() === i.id" [attr.data-issue-id]="i.id" (click)="select(i.id)">
+                      <td class="issue-table--center issue-table__num">{{ paged().start + n }}</td>
+                      <td><span class="issue-tag issue-tag--{{ i.kind }}">{{ kindName(i) }}</span></td>
+                      <td>
+                        <button type="button" class="issue-row__title" [attr.title]="i.title"
+                          [attr.aria-current]="current()?.id === i.id ? 'true' : null" (click)="$event.stopPropagation(); select(i.id)">@for (p of parts(i.title); track $index) {<span [class.issue-hit]="p.hit">{{ p.text }}</span>}</button>
+                      </td>
+                      <td>{{ pageName(i) }}</td>
+                      <td><span class="issue-pill issue-pill--{{ i.status }}">{{ statusLabel(i) }}</span></td>
+                      <td class="issue-table--center">{{ md(i.createdAt) }}</td>
+                      <td class="issue-table--center">{{ i.status === 'fixed' && i.fixedAt ? md(i.fixedAt) : '—' }}</td>
+                      <td>
+                        @if (t.total) {
+                          <span class="issue-progress">
+                            <span class="issue-progress__bar"><span class="issue-progress__fill" [class.issue-progress__fill--done]="t.done === t.total"
+                              [style.width.%]="(t.done / t.total) * 100"></span></span>
+                            <span>{{ t.done }}/{{ t.total }}</span>
+                          </span>
+                          <span class="issue-progress__text" [class.issue-progress__text--done]="t.done === t.total">{{ t.done === t.total ? '全部完成' : '還有 ' + (t.total - t.done) + ' 件' }}</span>
+                        } @else {
+                          <span class="issue-progress__text">沒有待辦</span>
+                        }
+                      </td>
+                      <td class="issue-table--center">
+                        <button type="button" class="issue-del" title="刪除這個問題" [attr.aria-label]="'刪除問題：' + i.title" (click)="$event.stopPropagation(); deleting.set(i)">
+                          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"></path></svg>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
             <div class="empty">
               @if (!store.issues().length) {
                 <p>還沒有記錄任何問題</p>
@@ -115,73 +170,6 @@ type Filter = StatusFilter;
           }
         </section>
 
-        <section class="issue-detail" aria-label="問題內容">
-          @if (current(); as i) {
-            <button type="button" class="link issue-detail__back" (click)="openId.set(null)">‹ 回到清單</button>
-            <div class="issue-detail__head">
-              <div class="issue-detail__titles">
-                <h2>{{ i.title }}</h2>
-                <p class="muted small">{{ pageText(i) }}　·　{{ when(i.createdAt, true) }} {{ who(i) }}記的</p>
-              </div>
-              <button type="button" class="btn btn--ghost btn--small" (click)="ui.openIssueEditor({ issue: i })">✏️ 編輯</button>
-            </div>
-
-            <div class="issue-status">
-              <span class="muted small">狀態</span>
-              <div class="chip-row" role="radiogroup" aria-label="狀態">
-                @for (s of statuses; track s.id) {
-                  <button type="button" role="radio" class="chip chip--small" [class.on]="i.status === s.id"
-                    [attr.aria-checked]="i.status === s.id" (click)="setStatus(i, s.id)">{{ s.label }}</button>
-                }
-              </div>
-              @if (i.status === 'fixed') {
-                <button type="button" class="btn btn--ghost btn--small" (click)="setStatus(i, 'open')">又出現了</button>
-              }
-            </div>
-
-            @if (i.detail) {
-              <div class="issue-box">
-                <span class="issue-box__label">發生什麼事</span>
-                <p>{{ i.detail }}</p>
-              </div>
-            }
-
-            @if (i.shots.length) {
-              <div class="issue-shots">
-                @for (s of i.shots; track $index) {
-                  <button type="button" class="issue-shot" (click)="viewing.set(s)" [attr.aria-label]="'放大截圖 ' + ($index + 1)">
-                    <img [src]="s" alt="" />
-                  </button>
-                }
-              </div>
-            }
-
-            <div class="issue-todos">
-              <div class="issue-todos__head">
-                <h3>要做的事</h3>
-                @if (currentTodos().length) {
-                  <span class="muted small">{{ doneCount(currentTodos()) }} / {{ currentTodos().length }} 完成</span>
-                }
-              </div>
-              @for (t of currentTodos(); track t.id) {
-                <div class="todo-row">
-                  <label class="todo-row__check">
-                    <input type="checkbox" [checked]="t.done" (change)="toggle(t, $any($event.target).checked)" />
-                    <span [class.todo-row__done]="t.done">{{ t.text }}</span>
-                  </label>
-                  @if (t.done && t.doneAt) { <span class="muted small">{{ when(t.doneAt) }} 完成</span> }
-                  <button type="button" class="todo-row__del" (click)="store.removeTodo(t.id)" [attr.aria-label]="'刪除待辦 ' + t.text">✕</button>
-                </div>
-              }
-              <input type="text" class="todo-add" maxlength="80" placeholder="＋ 加待辦，按 Enter 新增"
-                aria-label="加一個待辦" (keydown.enter)="addTodo($event, i.id)" />
-            </div>
-          } @else {
-            <div class="empty issue-detail__empty">
-              <p>點左邊的問題，看內容和要做的事</p>
-            </div>
-          }
-        </section>
       </div>
     } @else {
       <section class="card issue-todo-card" aria-label="待辦">
@@ -210,7 +198,7 @@ type Filter = StatusFilter;
                 <input type="checkbox" [checked]="t.done" (change)="toggle(t, $any($event.target).checked)" />
                 <span class="todo-row__done">{{ t.text }}</span>
               </label>
-              @if (t.doneAt) { <span class="muted small">{{ when(t.doneAt) }}</span> }
+              @if (t.doneAt) { <span class="muted small">{{ md(t.doneAt) }}</span> }
               <button type="button" class="todo-row__del" (click)="store.removeTodo(t.id)" [attr.aria-label]="'刪除待辦 ' + t.text">✕</button>
             </div>
           }
@@ -219,6 +207,102 @@ type Filter = StatusFilter;
           }
         }
       </section>
+    }
+
+    @if (current(); as i) {
+      @let t = stat(i.id);
+      <app-modal title="問題內容" [wide]="true" (closed)="closeDetail()">
+        <div class="issue-detail">
+          <div class="issue-detail__head">
+            <div class="issue-detail__titles">
+              <span class="issue-tag issue-tag--{{ i.kind }}">{{ kindName(i) }}</span>
+              <h3 class="issue-detail__title">{{ i.title }}</h3>
+              <p class="muted small">頁面：{{ pageName(i) }}・回報日 {{ md(i.createdAt) }}</p>
+            </div>
+            <button type="button" class="btn btn--ghost btn--small" (click)="ui.openIssueEditor({ issue: i })">✏️ 編輯</button>
+          </div>
+
+          <div class="issue-status">
+            <span class="muted small">狀態</span>
+            <div class="chip-row" role="radiogroup" aria-label="狀態">
+              @for (s of statuses; track s.id) {
+                <button type="button" role="radio" class="chip chip--small" [class.on]="i.status === s.id"
+                  [attr.aria-checked]="i.status === s.id" (click)="setStatus(i, s.id)">{{ s.label }}</button>
+              }
+            </div>
+          </div>
+          @if (i.status === 'fixed' && t.total > t.done) {
+            <p class="issue-warn" role="status">標成修好了，但還有 {{ t.total - t.done }} 件待辦沒做完。</p>
+          }
+
+          @if (i.detail) {
+            <div class="issue-box">
+              <span class="issue-box__label">發生什麼事</span>
+              <p>{{ i.detail }}</p>
+            </div>
+          }
+
+          @if (i.shots.length) {
+            <div class="issue-shots">
+              @for (s of i.shots; track $index) {
+                <button type="button" class="issue-shot" (click)="viewing.set(s)" [attr.aria-label]="'放大截圖 ' + ($index + 1)">
+                  <img [src]="s" alt="" />
+                </button>
+              }
+            </div>
+          }
+
+          <div class="issue-todos">
+            <div class="issue-todos__head">
+              <h3>要做的事</h3>
+              @if (t.total) {
+                <span class="issue-progress__bar issue-progress__bar--wide"><span class="issue-progress__fill"
+                  [class.issue-progress__fill--done]="t.done === t.total" [style.width.%]="(t.done / t.total) * 100"></span></span>
+                <span class="issue-progress__text" [class.issue-progress__text--done]="t.done === t.total">{{ t.done }}/{{ t.total }}・{{ t.done === t.total ? '全部完成' : '還有 ' + (t.total - t.done) + ' 件' }}</span>
+              }
+            </div>
+            @for (td of currentTodos(); track td.id) {
+              <div class="todo-row todo-row--issue" [class.todo-row--done]="td.done">
+                <label class="todo-row__check">
+                  <input type="checkbox" [checked]="td.done" (change)="toggle(td, $any($event.target).checked)" />
+                  <span>{{ td.text }}</span>
+                </label>
+                <span class="todo-row__when" [class.todo-row__when--done]="td.done">{{ td.done && td.doneAt ? md(td.doneAt) + ' 完成' : '還沒做' }}</span>
+                <button type="button" class="todo-row__del" (click)="store.removeTodo(td.id)" [attr.aria-label]="'刪除待辦 ' + td.text" title="拿掉這個待辦">✕</button>
+              </div>
+            } @empty {
+              <p class="muted small">還沒有待辦。</p>
+            }
+            <input type="text" class="todo-add" maxlength="80" placeholder="＋ 加待辦，按 Enter 新增"
+              aria-label="加一個待辦" (keydown.enter)="addTodo($event, i.id)" />
+          </div>
+
+          <div class="issue-timeline">
+            <h3>經過</h3>
+            <ol>
+              @for (e of timeline(); track $index) {
+                <li class="issue-timeline__item issue-timeline__item--{{ e.tone }}">
+                  <span class="issue-timeline__when">{{ md(e.at) }} {{ hm(e.at) }}</span>
+                  <span class="issue-timeline__dot" aria-hidden="true"></span>
+                  <span>{{ e.text }}</span>
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+      </app-modal>
+    }
+
+    @if (deleting(); as d) {
+      <app-modal title="刪除這個問題？" (closed)="deleting.set(null)">
+        <div class="issue-confirm issue-confirm--delete">
+          <p>「{{ d.title }}」{{ stat(d.id).total ? '和它的 ' + stat(d.id).total + ' 件待辦會一起刪掉' : '會被刪掉' }}，刪了就找不回來。</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn--ghost" (click)="deleting.set(null)">先不要</button>
+            <button type="button" class="btn btn--danger" (click)="remove(d)">刪除</button>
+          </div>
+        </div>
+      </app-modal>
     }
 
     @if (askFixed(); as ask) {
@@ -244,28 +328,41 @@ type Filter = StatusFilter;
 export class IssuesPage {
   protected readonly ui = inject(UiService);
   protected readonly store = inject(IssuesStore);
-  private readonly settings = inject(SettingsStore).settings;
 
   protected readonly statuses = ISSUE_STATUSES;
+  protected readonly columns = COLUMNS;
   protected readonly tab = signal<'issues' | 'todos'>('issues');
-  protected readonly filter = signal<Filter>('open');
-  protected readonly sorts = ISSUE_SORTS;
+  protected readonly filter = signal<Filter>('all');
   protected readonly q = signal('');
   protected readonly kind = signal<KindFilter>('all');
-  protected readonly sort = signal<IssueSort>('new');
+  /** 一進來照回報日舊到新 */
+  protected readonly sort = signal<IssueSort>('created');
+  protected readonly dir = signal<SortDir>('asc');
   /** 清單第幾頁（從 1 開始） */
   protected readonly pageNo = signal(1);
-  /** 使用者點開的問題（手機上有值才顯示內容） */
+  /** 點開的問題（有值就跳出內容視窗） */
   protected readonly openId = signal<string | null>(null);
   protected readonly flashId = signal('');
   protected readonly askFixed = signal<{ issue: Issue; count: number } | null>(null);
+  protected readonly deleting = signal<Issue | null>(null);
   protected readonly viewing = signal<string | null>(null);
   protected readonly showAllDone = signal(false);
   private flashTimer?: ReturnType<typeof setTimeout>;
 
-  private readonly wide = signal(matchMedia('(min-width: 760px)').matches);
-
   protected readonly unresolved = computed(() => this.store.issues().filter((i) => i.status !== 'fixed').length);
+
+  /** 每個問題的待辦：做完幾件、總共幾件 */
+  private readonly stats = computed(() => {
+    const map = new Map<string, { done: number; total: number }>();
+    for (const t of this.store.todos()) {
+      if (!t.issueId) continue;
+      const s = map.get(t.issueId) ?? { done: 0, total: 0 };
+      s.total++;
+      if (t.done) s.done++;
+      map.set(t.issueId, s);
+    }
+    return map;
+  });
 
   /** 搜尋字和類型篩過的（還沒套狀態） */
   private readonly searched = computed(() => filterIssues(this.store.issues(), { q: this.q(), kind: this.kind(), status: 'all' }));
@@ -286,21 +383,25 @@ export class IssuesPage {
     ];
   });
   /** 篩選＋排序後的完整清單 */
-  protected readonly shown = computed(() =>
-    sortIssues(filterIssues(this.searched(), { q: '', kind: 'all', status: this.filter() }), this.sort()),
-  );
+  protected readonly shown = computed(() => {
+    const stats = this.stats();
+    const left = (i: Issue) => { const s = stats.get(i.id); return s ? s.total - s.done : 0; };
+    return sortIssues(filterIssues(this.searched(), { q: '', kind: 'all', status: this.filter() }), this.sort(), this.dir(), left);
+  });
   protected readonly paged = computed(() => paginate(this.shown(), this.pageNo()));
   protected readonly pageNumbers = computed(() => Array.from({ length: this.paged().pages }, (_, n) => n + 1));
-  /** 右邊顯示的問題：點開的那筆；寬螢幕沒點時顯示這一頁第一筆 */
+  /** 視窗裡顯示的問題 */
   protected readonly current = computed(() => {
     const id = this.openId();
-    const picked = id ? this.store.issue(id) : undefined;
-    if (picked) return picked;
-    return this.wide() ? (this.paged().items[0] ?? null) : null;
+    return (id ? this.store.issue(id) : undefined) ?? null;
   });
   protected readonly currentTodos = computed(() => {
     const i = this.current();
     return i ? this.store.todosOf(i.id) : [];
+  });
+  protected readonly timeline = computed(() => {
+    const i = this.current();
+    return i ? timelineOf(i, this.currentTodos()) : [];
   });
   protected readonly openTodos = computed(() => this.store.todos().filter((t) => !t.done));
   protected readonly doneTodos = computed(() =>
@@ -309,31 +410,33 @@ export class IssuesPage {
   protected readonly doneShown = computed(() => (this.showAllDone() ? this.doneTodos() : this.doneTodos().slice(0, 8)));
 
   constructor() {
-    const mq = matchMedia('(min-width: 760px)');
-    mq.addEventListener('change', (e) => this.wide.set(e.matches));
-
-    // 剛記好的問題、或從提示按「去看看」：切到它的分類、選起來、閃一下
+    // 剛記好的問題：翻到它那一頁、閃一下；從提示按「去看看」還會跳出內容視窗
     effect(() => {
-      const id = this.ui.issueFocus();
-      if (!id) return;
+      const focus = this.ui.issueFocus();
+      if (!focus) return;
       untracked(() => {
         this.ui.issueFocus.set(null);
-        if (this.store.issue(id)) this.openIssue(id);
+        if (this.store.issue(focus.id)) this.openIssue(focus.id, focus.open);
       });
     });
   }
 
-  protected openIssue(id: string): void {
+  protected stat(id: string): { done: number; total: number } {
+    return this.stats().get(id) ?? { done: 0, total: 0 };
+  }
+
+  /** 翻到這個問題那一頁、閃一下；open 時跳出內容視窗 */
+  protected openIssue(id: string, open = true): void {
     const issue = this.store.issue(id);
     if (!issue) return;
     this.tab.set('issues');
-    this.filter.set(issue.status);
-    // 被搜尋字或類型擋住的話，先放開，才看得到它
-    if (!filterIssues([issue], { q: this.q(), kind: this.kind(), status: 'all' }).length) {
+    // 被篩選擋住的話，先放開，才看得到它
+    if (!filterIssues([issue], { q: this.q(), kind: this.kind(), status: this.filter() }).length) {
       this.q.set('');
       this.kind.set('all');
+      this.filter.set('all');
     }
-    this.openId.set(id);
+    if (open) this.openId.set(id);
     this.reveal(id);
     this.flashId.set(id);
     clearTimeout(this.flashTimer);
@@ -341,9 +444,15 @@ export class IssuesPage {
     setTimeout(() => document.querySelector(`[data-issue-id="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
   }
 
+  /** 點一列：跳出內容視窗 */
   protected select(id: string): void {
     this.openId.set(id);
-    if (!this.wide()) window.scrollTo({ top: 0 });
+  }
+
+  /** 關內容視窗；上面還疊著截圖、刪除或詢問視窗時，Esc 只關最上面那個 */
+  protected closeDetail(): void {
+    if (this.viewing() || this.askFixed() || this.deleting() || this.ui.issueEditor()) return;
+    this.openId.set(null);
   }
 
   protected setFilter(f: Filter): void {
@@ -361,10 +470,23 @@ export class IssuesPage {
     this.restart();
   }
 
-  /** 換排序：篩選不動，回到第 1 頁 */
-  protected setSort(s: IssueSort): void {
-    this.sort.set(s);
+  /** 點欄位標題：換一欄從正排開始；同一欄再點一次切換正排／倒排 */
+  protected toggleSort(s: IssueSort): void {
+    if (this.sort() === s) {
+      this.dir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sort.set(s);
+      this.dir.set('asc');
+    }
     this.restart();
+  }
+
+  protected arrow(s: IssueSort): string {
+    return this.sort() === s ? (this.dir() === 'asc' ? '↑' : '↓') : '';
+  }
+
+  protected ariaSort(s: IssueSort): string {
+    return this.sort() === s ? (this.dir() === 'asc' ? 'ascending' : 'descending') : 'none';
   }
 
   protected resetFilters(): void {
@@ -376,14 +498,12 @@ export class IssuesPage {
 
   protected goPage(n: number): void {
     this.pageNo.set(n);
-    if (this.wide()) this.openId.set(null);
     document.querySelector('.issue-list')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  /** 篩選、搜尋、排序變了：回到第 1 頁，寬螢幕改顯示第一筆 */
+  /** 篩選、搜尋、排序變了：回到第 1 頁 */
   private restart(): void {
     this.pageNo.set(1);
-    if (this.wide()) this.openId.set(null);
   }
 
   /** 翻到這一筆所在的那一頁 */
@@ -397,6 +517,14 @@ export class IssuesPage {
     if (this.filter() !== 'all') this.filter.set(status);
     this.openId.set(i.id);
     this.reveal(i.id);
+  }
+
+  /** 刪除問題和它的待辦；清單、頁數、數字會跟著更新 */
+  protected remove(i: Issue): void {
+    this.deleting.set(null);
+    this.store.removeIssue(i.id, true);
+    if (this.openId() === i.id) this.openId.set(null);
+    this.ui.notify('🗑️ 刪掉了');
   }
 
   protected parts(text: string) {
@@ -434,48 +562,31 @@ export class IssuesPage {
     el.value = '';
   }
 
-  protected doneCount(list: Todo[]): number {
-    return list.filter((t) => t.done).length;
-  }
-
   protected sourceOf(t: Todo): Issue | undefined {
     return t.issueId ? this.store.issue(t.issueId) : undefined;
   }
 
-  protected kindLabel(i: Issue): string {
-    const k = ISSUE_KINDS.find((x) => x.id === i.kind);
-    return k ? `${k.icon} ${k.label}` : '';
+  protected kindName(i: Issue): string {
+    return ISSUE_KINDS.find((x) => x.id === i.kind)?.label ?? '';
   }
 
   protected pageIcon(i: Issue): string {
     return ISSUE_PAGES.find((p) => p.id === i.page)?.icon ?? '🐞';
   }
 
-  protected pageText(i: Issue): string {
-    const p = ISSUE_PAGES.find((x) => x.id === i.page);
-    return p ? `${p.icon} ${p.label}` : '🐞 沒指定頁面';
+  protected pageName(i: Issue): string {
+    return ISSUE_PAGES.find((x) => x.id === i.page)?.label ?? '沒指定';
   }
 
-  protected who(i: Issue): string {
-    return i.by === 'dad' ? this.settings().dadName : i.by === 'mom' ? this.settings().momName : '';
-  }
-
-  protected metaLine(i: Issue): string {
-    const todos = this.store.todosOf(i.id);
-    const parts = [
-      this.pageText(i),
-      `${i.status === 'fixed' && i.fixedAt ? this.when(i.fixedAt) + ' 修好' : this.when(i.createdAt)} ${this.who(i)}`.trim(),
-    ];
-    if (todos.length) parts.push(`待辦 ${this.doneCount(todos)}/${todos.length}`);
-    return parts.join(' · ');
-  }
-
-  /** 今天的顯示「今天 21:40」，其他顯示「12/18」 */
-  protected when(iso: string, withTime = false): string {
+  /** 「12/05」 */
+  protected md(iso: string): string {
     const d = new Date(iso);
-    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    const sameDay = d.toDateString() === new Date().toDateString();
-    const date = sameDay ? '今天' : `${d.getMonth() + 1}/${d.getDate()}`;
-    return withTime || sameDay ? `${date} ${time}` : date;
+    return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /** 「21:40」 */
+  protected hm(iso: string): string {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 }

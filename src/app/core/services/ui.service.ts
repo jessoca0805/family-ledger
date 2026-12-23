@@ -29,8 +29,8 @@ export class UiService {
 
   readonly txEditor = signal<TxEditorState | null>(null);
   readonly issueEditor = signal<IssueEditorState | null>(null);
-  /** 回報頁要選起來並閃一下的問題 */
-  readonly issueFocus = signal<string | null>(null);
+  /** 回報頁要翻到並閃一下的問題；open = 順便跳出內容視窗 */
+  readonly issueFocus = signal<{ id: string; open: boolean } | null>(null);
   /** 這台裝置上次選的「誰記的」 */
   readonly reporter = signal<Reporter | ''>(this.storage.load('ui-reporter', ''));
   /** 最近用過的圖示（帳本、分類、補助類型共用）；只存在這台裝置 */
