@@ -1,4 +1,4 @@
-import { readMonth, acceptDialogs, addTx, expect, modal, test } from './helpers';
+import { readMonth, acceptDialogs, addTx, expect, modal, subTile, test } from './helpers';
 
 test.describe('記一筆', () => {
   test.beforeEach(async ({ page }) => {
@@ -73,24 +73,30 @@ test.describe('記一筆', () => {
   test('可以新增自訂分類並用它記帳，再刪掉分類', async ({ page }) => {
     await page.getByRole('button', { name: '記一筆' }).click();
     const m = modal(page);
-    await m.locator('.cat-chip--add', { hasText: '新增分類' }).click();
-    await m.getByLabel('分類名稱').fill('寵物飼料');
+    await m.getByRole('button', { name: '新增細項' }).click();
+    const d = m.locator('.sub-dialog');
+    await expect(d.getByRole('dialog', { name: '新增細項' })).toBeVisible();
+    await d.getByLabel('名稱', { exact: true }).fill('寵物飼料');
+    await d.getByLabel('放在哪個大類').selectOption('生活');
     // 用 OpenMoji 選圖示：搜尋「寵物」選狗
-    await m.locator('.cat-editor').getByLabel('搜尋圖示').fill('寵物');
-    await m.locator('.cat-editor').getByRole('radio', { name: '狗', exact: true }).click();
-    await m.locator('.cat-editor').getByRole('button', { name: '加入' }).click();
-    await expect(m.locator('.cat-chip', { hasText: '寵物飼料' })).toBeVisible();
-    await expect(m.locator('.cat-chip', { hasText: '寵物飼料' }).locator('img')).toHaveAttribute('src', 'openmoji/1F436.svg');
+    await d.getByLabel('搜尋圖示').fill('寵物');
+    await d.getByRole('radio', { name: '狗', exact: true }).click();
+    await d.getByRole('button', { name: '加入' }).click();
+    await expect(d).toBeHidden();
+    // 加好後自動選到它，左邊跳到「生活」
+    await expect(subTile(m, '寵物飼料')).toHaveAttribute('aria-pressed', 'true');
+    await expect(m.locator('.cat-big__btn.on')).toContainText('生活');
+    await expect(subTile(m, '寵物飼料').locator('img')).toHaveAttribute('src', 'openmoji/1F436.svg');
     await m.locator('input[name=amount]').fill('699');
-    await m.locator('.cat-chip', { hasText: '寵物飼料' }).click();
     await m.getByRole('button', { name: '儲存', exact: true }).click();
     await expect(page.locator('.tx-row', { hasText: '寵物飼料' })).toBeVisible();
     await expect(page.locator('.tx-row', { hasText: '寵物飼料' }).locator('.tx-row__icon img')).toHaveAttribute('src', 'openmoji/1F436.svg');
 
     await page.getByRole('button', { name: '記一筆' }).click();
     await m.getByRole('button', { name: '⚙️ 管理分類' }).click();
-    await m.getByRole('button', { name: '刪除分類 寵物飼料' }).click();
-    await expect(m.locator('.cat-chip', { hasText: '寵物飼料' })).toHaveCount(0);
+    await m.getByRole('button', { name: /^生活/ }).click();
+    await m.getByRole('button', { name: '刪除細項 寵物飼料' }).click();
+    await expect(subTile(m, '寵物飼料')).toHaveCount(0);
   });
 
   test('日期選擇器打開後在對話框內、不會超出', async ({ page }) => {

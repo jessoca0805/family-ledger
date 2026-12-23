@@ -54,7 +54,7 @@ test.describe('整體外框', () => {
     // 打開記一筆、選一個分類
     await page.goto('/transactions');
     await page.getByRole('button', { name: '記一筆' }).click();
-    await page.locator('.modal .cat-chip').nth(1).click();
+    await page.locator('.modal .cat-tile').nth(1).click();
     expect(await hardShadows(), '記一筆').toEqual([]);
     await page.keyboard.press('Escape');
 

@@ -2,12 +2,16 @@ import { computed, effect, Injectable } from '@angular/core';
 import { syncedList, syncedValue } from '../sync/synced-state';
 import {
   allCategories,
+  BigCategory,
+  bigCategoryId,
   categoryById,
   DEFAULT_GROUPS,
   groupedCategories,
+  groupId,
   isBabyCategory,
   setCategoryEdits,
   setCategoryGroups,
+  setCategoryOrder,
 } from '../data/categories';
 import {
   Book,
@@ -19,6 +23,16 @@ import {
   LedgerSummary,
   TxType, Transaction, TransactionDraft } from '../models/ledger';
 import { monthOf, uid } from '../utils/date';
+
+/** 把 id 移到 target（另一個 id，或 ±1 步），回傳新順序與新位置（從 1 算）；沒動回傳 null */
+export function reorder(ids: string[], id: string, target: string | number): { list: string[]; pos: number } | null {
+  const from = ids.indexOf(id);
+  const to = typeof target === 'number' ? from + target : ids.indexOf(target);
+  if (from < 0 || to < 0 || to >= ids.length || to === from) return null;
+  const list = ids.slice();
+  list.splice(to, 0, ...list.splice(from, 1));
+  return { list, pos: to + 1 };
+}
 
 /** 家庭帳本：所有收支的單一來源（托育模組繳費／補助入帳也會寫進來） */
 /** 刪除帳本前的樣子（復原用） */
@@ -132,53 +146,120 @@ export class LedgerStore {
     return BOOK_COLORS[this.books().length % BOOK_COLORS.length];
   }
 
-  /** 分類群組與順序（整份同步） */
+  /** 大類與順序（整份同步） */
   private readonly groupState = syncedValue<CategoryGroup[]>('category-groups', DEFAULT_GROUPS);
+  /** 細項的順序（整份同步） */
+  private readonly orderState = syncedValue<string[]>('category-order', []);
 
   constructor() {
     setCategoryEdits(this.categoryEdits());
     setCategoryGroups(this.groupState());
+    setCategoryOrder(this.orderState());
     effect(() => setCategoryEdits(this.categoryEdits()));
     effect(() => setCategoryGroups(this.groupState()));
+    effect(() => setCategoryOrder(this.orderState()));
   }
 
-  /** 記一筆選單用的群組與分類 */
-  groupsFor(type: TxType): { name: string; items: Category[] }[] {
+  /** 記一筆選單用的大類與細項 */
+  groupsFor(type: TxType): BigCategory[] {
     return groupedCategories(type);
   }
 
-  /** 新增群組；同名已存在時回傳 false */
-  addGroup(name: string, type: TxType): boolean {
+  private setGroups(list: CategoryGroup[]): void {
+    this.groupState.set(list);
+    setCategoryGroups(list);
+  }
+
+  private setEdits(update: (list: Category[]) => Category[]): void {
+    this.categoryEdits.update(update);
+    setCategoryEdits(this.categoryEdits());
+  }
+
+  /** 新增大類，回傳新大類的 id；同名已存在時回傳 ''（刪掉的同名大類會重新出現） */
+  addGroup(name: string, type: TxType, icon = '📦'): string {
     const n = name.trim();
-    if (!n || this.groupState().some((g) => g.type === type && g.name === n)) return false;
-    this.groupState.update((list) => [...list, { name: n, type }]);
-    setCategoryGroups(this.groupState());
+    const same = this.groupState().find((g) => g.type === type && g.name === n);
+    if (!n || (same && !same.hidden)) return '';
+    if (same) {
+      this.setGroups(this.groupState().map((g) => (g === same ? { ...g, icon, hidden: undefined } : g)));
+      return groupId(same);
+    }
+    const g: CategoryGroup = { id: `g-${uid()}`, name: n, type, icon };
+    this.setGroups([...this.groupState(), g]);
+    return g.id!;
+  }
+
+  /** 修改大類名稱與圖示；底下的細項跟著搬到新名稱。同名的大類已存在時回傳 false */
+  editGroup(id: string, name: string, icon: string): boolean {
+    const g = this.groupState().find((x) => groupId(x) === id);
+    const n = name.trim() || g?.name || '';
+    if (!g || this.groupState().some((x) => x !== g && x.type === g.type && x.name === n && !x.hidden)) return false;
+    if (n !== g.name) {
+      for (const c of allCategories().filter((c) => c.type === g.type && c.group === g.name)) this.saveEdit({ ...c, group: n });
+    }
+    // 固定 id 寫進資料，改名後「只記大類」的舊帳仍找得到
+    this.setGroups(this.groupState().map((x) => (x === g ? { ...x, id, name: n, icon } : x)));
     return true;
   }
 
-  /** 刪除群組：底下分類一起從選單移除，已記的帳不受影響 */
-  removeGroup(name: string, type: TxType): void {
-    for (const c of groupedCategories(type).find((g) => g.name === name)?.items ?? []) this.removeCategory(c.id);
-    this.groupState.update((list) => list.filter((g) => !(g.type === type && g.name === name)));
-    setCategoryGroups(this.groupState());
+  /** 刪除大類：底下細項一起從選單移除，已記的帳不受影響 */
+  removeGroup(id: string): void {
+    const g = this.groupState().find((x) => groupId(x) === id);
+    if (!g) return;
+    for (const c of groupedCategories(g.type).find((x) => x.id === id)?.items ?? []) this.removeCategory(c.id);
+    const used = this.state().some((t) => t.categoryId === bigCategoryId(g));
+    this.setGroups(
+      used
+        ? this.groupState().map((x) => (x === g ? { ...x, id, hidden: true } : x))
+        : this.groupState().filter((x) => x !== g),
+    );
+  }
+
+  /**
+   * 換大類的順序：target 是放上去的那一個的 id，或用方向鍵時的 ±1。
+   * 回傳新的位置（第幾個），沒動就回 0。
+   */
+  moveGroup(id: string, target: string | number): number {
+    const g = this.groupState().find((x) => groupId(x) === id);
+    if (!g) return 0;
+    const visible = this.groupState().filter((x) => x.type === g.type && !x.hidden);
+    const r = reorder(visible.map(groupId), id, target);
+    if (!r) return 0;
+    const sorted = r.list.map((gid) => visible.find((x) => groupId(x) === gid)!);
+    let i = 0;
+    this.setGroups(this.groupState().map((x) => (x.type === g.type && !x.hidden ? sorted[i++] : x)));
+    return r.pos;
+  }
+
+  /** 換細項的順序（同一個大類裡），用法同 moveGroup */
+  moveCategory(id: string, target: string | number): number {
+    const c = categoryById(id);
+    const items = groupedCategories(c.type).find((g) => g.name === c.group)?.items ?? [];
+    const r = reorder(items.map((x) => x.id), id, target);
+    if (!r) return 0;
+    const moved = new Set(r.list);
+    this.orderState.set([...this.orderState().filter((x) => !moved.has(x)), ...r.list]);
+    setCategoryOrder(this.orderState());
+    return r.pos;
   }
 
   /** 新增分類，回傳新分類 */
   addCategory(draft: Omit<Category, 'id'>): Category {
     const cat: Category = { ...draft, name: draft.name.trim(), id: `custom-${uid()}` };
-    this.categoryEdits.update((list) => [...list, cat]);
-    setCategoryEdits(this.categoryEdits());
+    this.setEdits((list) => [...list, cat]);
     return cat;
   }
 
-  /** 修改分類名稱與圖示（內建分類也可以） */
-  editCategory(id: string, name: string, icon: string): void {
-    const cur = categoryById(id);
-    const next: Category = { ...cur, name: name.trim() || cur.name, icon };
-    this.categoryEdits.update((list) =>
-      list.some((c) => c.id === id) ? list.map((c) => (c.id === id ? next : c)) : [...list, next],
+  private saveEdit(next: Category): void {
+    this.setEdits((list) =>
+      list.some((c) => c.id === next.id) ? list.map((c) => (c.id === next.id ? next : c)) : [...list, next],
     );
-    setCategoryEdits(this.categoryEdits());
+  }
+
+  /** 修改分類名稱與圖示（內建分類也可以）；給 group 會搬到那個大類 */
+  editCategory(id: string, name: string, icon: string, group?: string): void {
+    const cur = categoryById(id);
+    this.saveEdit({ ...cur, name: name.trim() || cur.name, icon, group: group || cur.group });
   }
 
   /**
@@ -188,14 +269,10 @@ export class LedgerStore {
   removeCategory(id: string): void {
     const unused = !this.state().some((t) => t.categoryId === id);
     if (id.startsWith('custom-') && unused) {
-      this.categoryEdits.update((list) => list.filter((c) => c.id !== id));
+      this.setEdits((list) => list.filter((c) => c.id !== id));
     } else {
-      const hidden: Category = { ...categoryById(id), hidden: true };
-      this.categoryEdits.update((list) =>
-        list.some((c) => c.id === id) ? list.map((c) => (c.id === id ? hidden : c)) : [...list, hidden],
-      );
+      this.saveEdit({ ...categoryById(id), hidden: true });
     }
-    setCategoryEdits(this.categoryEdits());
   }
 
   /** 新到舊排序 */

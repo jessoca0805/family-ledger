@@ -1,4 +1,4 @@
-import { expect, Page, test as base } from '@playwright/test';
+import { expect, Locator, Page, test as base } from '@playwright/test';
 
 /** 每個測試結束時，確認頁面沒有出現程式錯誤 */
 export const test = base.extend<{ errors: string[] }>({
@@ -35,14 +35,39 @@ export async function addTx(
   await page.getByRole('button', { name: '記一筆' }).click();
   const m = modal(page);
   await expect(m).toBeVisible();
-  if (opts.book) await m.getByRole('radio', { name: opts.book }).click();
-  if (opts.income) await m.locator('.segmented button', { hasText: '收入' }).click();
+  if (opts.book) await pickBook(page, opts.book);
+  if (opts.income) await m.getByRole('tab', { name: '收入' }).click();
   await m.locator('input[name=amount]').fill(opts.amount);
-  await m.locator('.cat-chip', { hasText: opts.category }).first().click();
+  await pickCategory(m, opts.category);
   if (opts.note) await m.locator('input[name=note]').fill(opts.note);
   await m.getByRole('button', { name: '儲存', exact: true }).click();
   await expect(m).toBeHidden();
 }
+
+/** 記一筆裡選帳本：打開「帳本」下拉選單再點 */
+export async function pickBook(page: Page, name: string): Promise<void> {
+  await modal(page).getByRole('button', { name: /^帳本：/ }).click();
+  await page.getByRole('listbox', { name: '帳本' }).getByRole('option', { name, exact: true }).click();
+  await expect(modal(page).getByRole('button', { name: `帳本：${name}` })).toBeVisible();
+}
+
+/** 記一筆裡選細項：右邊沒有就一個一個點左邊的大類找 */
+export async function pickCategory(m: Locator, name: string): Promise<void> {
+  const tile = subTile(m, name);
+  const bigs = m.locator('.cat-big__btn');
+  // 等視窗畫好大類再數
+  await expect(bigs.first()).toBeVisible();
+  const n = await bigs.count();
+  for (let i = 0; i < n && !(await tile.isVisible()); i++) {
+    await bigs.nth(i).click();
+    // 等右邊換成這個大類的細項
+    await expect(bigs.nth(i)).toHaveAttribute('aria-pressed', 'true');
+  }
+  await tile.click();
+}
+
+/** 記一筆右邊的細項格子 */
+export const subTile = (m: Locator, name: string) => m.locator('.cat-panel__subs').getByRole('button', { name, exact: true });
 
 /** 用 ‹ › 切到指定月份，例如「2026 年 11 月」 */
 export async function gotoMonth(page: Page, label: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { expect, imeEnter, modal, test } from './helpers';
+import { expect, imeEnter, modal, subTile, test } from './helpers';
 
 /** 用注音／拼音選字時按的 Enter，不應該被當成送出 */
 test.describe('中文輸入法 Enter', () => {
@@ -42,9 +42,12 @@ test.describe('中文輸入法 Enter', () => {
   test('記一筆的新增分類：選字的 Enter 不會加入', async ({ page }) => {
     await page.goto('/transactions');
     await page.getByRole('button', { name: '記一筆' }).click();
-    await modal(page).locator('.cat-chip--add', { hasText: '新增分類' }).click();
-    await imeEnter(page, '.modal input[aria-label="分類名稱"]', '寵物');
-    await expect(modal(page).locator('.cat-editor')).toBeVisible();
-    await expect(modal(page).locator('.cat-chip', { hasText: '寵物' })).toHaveCount(0);
+    await modal(page).getByRole('button', { name: '新增細項' }).click();
+    await imeEnter(page, '.sub-dialog input[aria-label="名稱"]', '寵物');
+    await expect(modal(page).locator('.sub-dialog')).toBeVisible();
+    await expect(subTile(modal(page), '寵物')).toHaveCount(0);
+    await page.locator('.sub-dialog input[aria-label="名稱"]').press('Enter');
+    await expect(modal(page).locator('.sub-dialog')).toBeHidden();
+    await expect(subTile(modal(page), '寵物')).toBeVisible();
   });
 });

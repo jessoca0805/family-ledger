@@ -1277,3 +1277,172 @@ app-years-report { display: flex; flex-direction: column; gap: 1rem; }
   border-radius: 50%; border: 2.5px solid var(--wood-dark); background: var(--paper);
 }
 .cropper__preview-pic img { position: absolute; max-width: none; }
+/* ── 記一筆（寬版）：左上金額、下面分類（左大類、右細項），右邊日期／誰付的／備註／提醒 ── */
+/* 接近設計圖的比例（寬 : 高 ≈ 1.5 : 1）：畫面不夠高時寬度一起縮，不會變成扁長條 */
+.modal.modal--large {
+  width: min(1230px, calc(100vw - 1.5rem), calc((100dvh - 2rem) * 1.5));
+  height: min(900px, calc(100dvh - 2rem));
+}
+@media (max-width: 900px) {
+  .modal.modal--large { width: min(1230px, calc(100vw - 1.5rem)); }
+}
+.txf { height: 100%; gap: 0.8rem; }
+.txf__tabs { display: flex; gap: 0.25rem; border-bottom: 2px solid var(--lavender); margin-top: -0.4rem; }
+.txf__tab {
+  font: inherit; font-size: 1.05rem; cursor: pointer; padding: 0 1.6rem; min-height: 44px;
+  border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: transparent; color: var(--ink-soft);
+}
+.txf__tab:hover { background: var(--peach); border-radius: 10px 10px 0 0; }
+.txf__tab.on { font-weight: 700; }
+.txf__tab--expense.on { border-bottom-color: var(--series-expense); color: var(--text-expense); }
+.txf__tab--income.on { border-bottom-color: var(--series-income); color: var(--text-income); }
+.txf__grid {
+  flex: 1; min-height: 0; display: grid; gap: 1rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'amt side' 'cat side';
+}
+.txf__amt { grid-area: amt; display: flex; align-items: flex-start; gap: 1.5rem; min-width: 0; }
+.txf__amt .field--amount { flex: 0 1 420px; min-width: 0; }
+.menu-select--need .date-picker__field { border-color: var(--pink-deep); border-style: dashed; }
+.txf__amt .amount-input { max-width: 420px; background: #fff; border-color: var(--series-expense); }
+.txf__amt .amount-input b, .txf__amt .amount-input input { color: var(--text-expense); }
+.txf__amt .amount-input--income { border-color: var(--series-income); }
+.txf__amt .amount-input--income b, .txf__amt .amount-input--income input { color: var(--text-income); }
+.txf__amt .amount-input input { text-align: right; }
+.txf__cat { grid-area: cat; display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; }
+.txf__side { grid-area: side; display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; overflow-y: auto; padding: 0 0.2rem 0.3rem; }
+.txf__actions { justify-content: flex-end; border-top: 2px dashed var(--lavender); padding-top: 0.75rem; }
+.txf__cat-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.txf__picked {
+  display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; overflow: hidden;
+  background: var(--sky); border-radius: 999px; padding: 0.15rem 0.8rem 0.15rem 0.5rem; font-size: 0.88rem; white-space: nowrap;
+}
+.txf__picked > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+
+.cat-panel {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr);
+  border: 2px solid var(--lavender); border-radius: 14px; overflow: hidden; background: var(--paper);
+}
+.cat-panel__bigs, .cat-panel__subs { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.cat-panel__bigs { border-right: 2px dashed var(--lavender); padding: 0.5rem; display: flex; flex-direction: column; gap: 2px; }
+.cat-panel__subs { padding: 0.6rem; }
+.cat-panel__head { padding: 0.4rem 0.6rem 0.1rem; color: var(--text-expense); font-weight: 700; }
+.cat-panel__head.income { color: var(--text-income); }
+.cat-panel__add {
+  font: inherit; cursor: pointer; border: 0; background: transparent; color: var(--leaf-deep);
+  text-align: left; min-height: 42px; padding: 0 0.6rem; border-radius: 12px; flex: none;
+}
+.cat-panel__add:hover { background: var(--peach); }
+.cat-big { display: flex; align-items: center; gap: 2px; border-radius: 12px; outline-offset: 1px; }
+.cat-big__btn {
+  font: inherit; cursor: pointer; border: 0; background: transparent; color: var(--ink); text-align: left;
+  display: flex; align-items: center; gap: 0.5rem; min-height: 42px; padding: 0 0.6rem; border-radius: 12px; flex: 1; min-width: 0;
+}
+.cat-big__btn:hover { background: var(--peach); }
+.cat-big__btn.on { background: var(--honey); font-weight: 700; }
+.cat-big__btn .emoji-icon img { width: 1.6rem; height: 1.6rem; }
+.cat-big__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-big__btn small { margin-left: auto; color: var(--ink-soft); font-weight: 400; }
+.cat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.cat-tile-wrap { position: relative; border-radius: 14px; outline-offset: 2px; display: grid; }
+.cat-tile {
+  font: inherit; cursor: pointer; border: 2px solid var(--lavender); background: var(--paper); color: var(--ink);
+  border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  /* ⠿ 和 ✕ 在上面兩個角，跟圖示同一排，所以左右只要一點點空間給文字 */
+  gap: 2px; min-height: 76px; padding: 0.25rem 0.4rem; text-align: center; width: 100%;
+}
+.cat-tile:hover { background: var(--peach); }
+.cat-tile.on { background: var(--honey); border-color: var(--wood); font-weight: 700; }
+.cat-tile .emoji-icon img { width: 2rem; height: 2rem; }
+.cat-tile--add { border-style: dashed; color: var(--ink-soft); }
+.cat-tile__plus { font-size: 1.4rem; line-height: 1; }
+.cat-big.is-over, .cat-tile-wrap.is-over { outline: 2px dashed var(--leaf-deep); }
+.cat-big.is-dragging, .cat-tile-wrap.is-dragging { opacity: 0.4; }
+.cat-big[draggable='true'], .cat-tile-wrap[draggable='true'] { cursor: grab; }
+
+/* 拖拉把手（六個點）：大類在左邊、細項在左上角，長得一樣 */
+.grip {
+  width: 26px; height: 32px; flex: none; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--wood); cursor: grab;
+}
+.grip:hover { background: var(--peach); }
+.grip:focus-visible { outline: 2px solid var(--wood); outline-offset: 1px; }
+.grip--corner { position: absolute; top: 6px; left: 4px; height: 30px; }
+.x-btn {
+  width: 26px; height: 26px; flex: none; display: grid; place-items: center; padding: 0; margin: 0 4px;
+  border-radius: 50%; border: 2px solid var(--lavender); background: var(--paper); color: var(--ink-soft);
+  cursor: pointer; font: inherit; font-size: 12px; line-height: 1;
+}
+.x-btn:hover { border-color: var(--danger); color: var(--danger); background: #fbe9e2; }
+.x-btn--corner { position: absolute; top: 7px; right: 7px; margin: 0; }
+
+.remind-box {
+  border: 2px solid var(--line); background: var(--paper); border-radius: 16px;
+  padding: 0.75rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem;
+}
+.remind-box.on { border-color: var(--leaf-deep); background: var(--sky); }
+.remind-box__toggle { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+.remind-box__toggle > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.remind-box__toggle small { color: var(--ink-soft); }
+.remind-box__who { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.remind-box__preview { margin: 0; background: var(--paper); border-radius: 12px; padding: 0.5rem 0.65rem; line-height: 1.6; font-size: 0.85rem; }
+.switch {
+  appearance: none; -webkit-appearance: none; width: 52px; height: 30px; flex: none; margin: 0;
+  border-radius: 999px; background: #d9cdb6; position: relative; cursor: pointer;
+}
+.switch::after {
+  content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px;
+  border-radius: 50%; background: #fff; transition: left 0.15s;
+}
+.switch:checked { background: var(--leaf-deep); }
+.switch:checked::after { left: 25px; }
+.switch:focus-visible { outline: 2px solid var(--wood); outline-offset: 2px; }
+
+/* 新增／修改大類、細項的小視窗（蓋在記一筆上面） */
+.sub-dialog { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 1rem; }
+.sub-dialog__backdrop { position: absolute; inset: 0; background: rgba(63, 51, 38, 0.35); border-radius: inherit; }
+.sub-dialog__card {
+  position: relative; width: min(500px, 100%); max-height: 100%; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.1rem;
+}
+.sub-dialog__card h3 { margin: 0; font-size: 1.1rem; }
+.sub-dialog__name { display: flex; align-items: flex-end; gap: 0.6rem; }
+.sub-dialog__name .field { flex: 1; }
+.sub-dialog__icon {
+  width: 56px; height: 56px; flex: none; display: grid; place-items: center;
+  border: 2px solid var(--wood); border-radius: 14px; background: var(--honey);
+}
+.sub-dialog__icon .emoji-icon img { width: 2.5rem; height: 2.5rem; }
+
+/* 手機、窄螢幕：一欄排下來，整個視窗捲動 */
+@media (max-width: 900px) {
+  .modal--large .modal__body { overflow-y: auto; }
+  .txf { height: auto; }
+  .txf__grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'amt' 'cat' 'side'; }
+  .txf__side { overflow: visible; }
+  .txf__amt { flex-direction: column; gap: 0.8rem; }
+  .txf__amt .field--amount { flex: none; width: 100%; }
+  .cat-panel { flex: none; height: 24rem; grid-template-columns: 8.5rem minmax(0, 1fr); }
+  .cat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .txf__actions { position: sticky; bottom: -1.1rem; background: var(--paper); padding-bottom: 1.1rem; margin-bottom: -1.1rem; z-index: 1; }
+}
+@media (max-width: 420px) {
+  .cat-panel { grid-template-columns: 7rem minmax(0, 1fr); }
+  .cat-big__btn { gap: 0.3rem; padding: 0 0.35rem; }
+  .cat-big__btn small { display: none; }
+}
+
+/* 下拉選單（app-menu-select）：欄位跟日期選擇一樣，清單一列一個選項 */
+.menu-select__pop { padding: 0.35rem; max-height: 20rem; overflow-y: auto; }
+.menu-select__pop:popover-open { display: flex; flex-direction: column; gap: 2px; }
+.menu-select__opt {
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+  min-height: 40px; padding: 0 0.75rem; border: 2px solid transparent; border-radius: 10px; background: transparent;
+}
+.menu-select__opt:hover, .menu-select__opt:focus-visible { background: var(--peach); outline: none; }
+.menu-select__opt.on { background: var(--honey); border-color: var(--wood); }
+.menu-select__label { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.menu-select__label .emoji-icon img { width: 1.5rem; height: 1.5rem; }
+/* 欄位裡的帳本圖示跟 📅 一樣大，欄位高度才會跟日期一致 */
+.menu-select .date-picker__icon .emoji-icon img { width: 1.2rem; height: 1.2rem; }

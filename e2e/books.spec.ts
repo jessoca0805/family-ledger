@@ -10,8 +10,11 @@ test.describe('多本帳本', () => {
     await addBook(page, '汽車');
     await expect(page.locator('.book-tab', { hasText: '汽車' })).toBeVisible();
     await page.getByRole('button', { name: '記一筆' }).click();
-    await expect(modal(page).getByRole('radiogroup', { name: '帳本' })).toBeVisible();
-    await modal(page).getByRole('button', { name: '取消' }).click();
+    // 帳本用下拉選單；預設是正在看的那本
+    await expect(modal(page).getByRole('button', { name: '帳本：汽車' })).toBeVisible();
+    // 記一筆沒有「取消」，用右上角 ✕ 關掉
+    await expect(modal(page).getByRole('button', { name: '取消', exact: true })).toHaveCount(0);
+    await modal(page).getByRole('button', { name: '關閉' }).click();
     await addTx(page, { amount: '1500', category: '交通', note: '加油', book: '汽車' });
     await page.locator('.book-tab', { hasText: '汽車' }).click();
     await expect(page.locator('.tx-row', { hasText: '加油' })).toBeVisible();
